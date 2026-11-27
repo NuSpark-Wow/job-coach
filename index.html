@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- LearnWow member pass (do not remove): gets the member pass from nusparklearnwow.com and shows the Join screen when a visitor runs out of tries -->
+<script>
+(function () {
+  if (window.__lwgate) return; window.__lwgate = 1;
+  var JOIN = "https://nusparklearnwow.com/join/", LOGIN = "https://nusparklearnwow.com/membership-login/";
+  var LW = { pass: null, vid: "" };
+  try { LW.vid = localStorage.getItem("lw_vid") || ""; if (!LW.vid) { LW.vid = (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)); localStorage.setItem("lw_vid", LW.vid); } }
+  catch (e) { LW.vid = "s" + Math.random().toString(36).slice(2, 12); }
+  var okHost = /(^|\.)(nusparklearnwow|nusparkpublishing|nusparkmarketing)\.com$/;
+  var ready = new Promise(function (done) {
+    if (window.parent === window) return done();
+    var fin = false, end = function () { if (!fin) { fin = true; done(); } };
+    window.addEventListener("message", function (e) {
+      var d = e.data; if (!d || d.type !== "lw-pass") return;
+      try { if (!okHost.test(new URL(e.origin).hostname)) return; } catch (x) { return; }
+      LW.pass = d.pass || null;
+      if (d.vid && /^[a-z0-9]{6,40}$/i.test(d.vid)) LW.vid = "w" + d.vid;
+      end();
+    });
+    try { window.parent.postMessage({ type: "lw-pass-request" }, "*"); } catch (x) {}
+    setTimeout(end, 1500);
+  });
+
+  var lastAct = 0;
+  ["pointerdown", "keydown", "touchstart"].forEach(function (ev) { window.addEventListener(ev, function (e) { if (e.isTrusted) lastAct = Date.now(); }, true); });
+
+  var shown = false;
+  function show(j) {
+    if (shown) return; shown = true;
+    var reason = j && j.lwgate;
+    var title = reason === "budget" ? "You've reached this month's limit" : reason === "preview" ? "This is a members feature" : "You've used your tries";
+    var text = reason === "budget"
+      ? "Your membership has hit its monthly usage limit. It resets at the start of next month. Questions? Contact us at nusparklearnwow.com/support."
+      : "Join LearnWow to unlock all 30+ experiences. 7-day trial, then $29.99/month. Cancel anytime.";
+    var box = document.createElement("div");
+    box.setAttribute("style", "position:fixed;inset:0;z-index:2147483647;background:rgba(10,25,60,.72);display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif");
+    var btn = "display:inline-block;margin:6px;padding:14px 28px;border-radius:40px;font-weight:800;font-size:17px;text-decoration:none;";
+    box.innerHTML =
+      '<div style="background:#123166;color:#fff;max-width:440px;width:100%;border-radius:22px;padding:30px 26px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)">' +
+      '<div style="font-size:40px;line-height:1;color:#F2B33D">&#10022;</div>' +
+      '<div style="font-size:24px;font-weight:800;margin:10px 0 8px">' + title + '</div>' +
+      '<div style="font-size:16px;line-height:1.5;opacity:.92;margin-bottom:18px">' + text + '</div>' +
+      (reason === "budget" ? "" : '<a target="_top" href="' + JOIN + '" style="' + btn + 'background:#F2B33D;color:#123166">Join Now</a>') +
+      '<a target="_top" href="' + LOGIN + '" style="' + btn + 'background:transparent;color:#fff;border:2px solid rgba(255,255,255,.6)">Member Log In</a>' +
+      '<div><button type="button" style="margin-top:10px;background:none;border:0;color:#cfd8ef;font-size:14px;cursor:pointer;text-decoration:underline">Keep looking around</button></div>' +
+      "</div>";
+    box.querySelector("button").onclick = function () { box.remove(); shown = false; };
+    (document.body || document.documentElement).appendChild(box);
+  }
+
+  // Tries left: a small note for visitors ("3 of 8 tries left"), plus a friendly heads-up on the last one.
+  var nudged = false;
+  function tries(left, total) {
+    if (!(left >= 0)) return;
+    var el = document.getElementById("lwTries");
+    if (!el) {
+      el = document.createElement("div"); el.id = "lwTries";
+      el.setAttribute("style", "position:fixed;left:12px;bottom:12px;z-index:2147483646;background:#123166;color:#fff;border:2px solid #F2B33D;border-radius:999px;padding:7px 12px 7px 14px;font:600 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;gap:8px;align-items:center");
+      (document.body || document.documentElement).appendChild(el);
+    }
+    el.innerHTML = '<span>&#10022; ' + left + (total ? ' of ' + total : '') + ' tr' + (left === 1 ? 'y' : 'ies') + ' left</span><a target="_top" href="' + JOIN + '" style="color:#F2B33D;font-weight:800;text-decoration:none">Join</a><button type="button" aria-label="Hide" style="background:none;border:0;color:#cfd8ef;font-size:15px;cursor:pointer;padding:0 0 0 2px">&times;</button>';
+    el.querySelector("button").onclick = function () { el.remove(); };
+    if (left === 1 && !nudged) {
+      nudged = true;
+      var n = document.createElement("div");
+      n.setAttribute("style", "position:fixed;left:12px;bottom:58px;z-index:2147483646;max-width:300px;background:#fff;color:#123166;border-radius:14px;padding:12px 14px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.3);border-top:4px solid #F2B33D");
+      n.innerHTML = '<b>One try left!</b><br>Members get every one of the 30+ experiences, with no limits. Start with a 7-day trial and cancel anytime.<div style="margin-top:8px"><a target="_top" href="' + JOIN + '" style="background:#F2B33D;color:#123166;font-weight:800;padding:7px 14px;border-radius:999px;text-decoration:none">See membership</a> <button type="button" style="background:none;border:0;color:#123166;text-decoration:underline;cursor:pointer;font-size:13px">Got it</button></div>';
+      n.querySelector("button").onclick = function () { n.remove(); };
+      (document.body || document.documentElement).appendChild(n);
+      setTimeout(function () { if (n.parentNode) n.remove(); }, 15000);
+    }
+  }
+
+  var of = window.fetch && window.fetch.bind(window);
+  if (!of) return;
+  window.fetch = function (input, init) {
+    var url = typeof input === "string" ? input : (input && input.url) || String(input || "");
+    var u; try { u = new URL(url, location.href); } catch (e) { return of(input, init); }
+    if (u.origin !== location.origin || u.pathname.indexOf("/api/") !== 0) return of(input, init);
+    var act = Date.now() - lastAct < 30000;
+    return ready.then(function () {
+      var o = {}; if (init) for (var k in init) o[k] = init[k];
+      var hd = new Headers(o.headers || (typeof input !== "string" && input && input.headers) || undefined);
+      if (LW.pass) hd.set("x-lw-pass", LW.pass);
+      hd.set("x-lw-vid", LW.vid);
+      if (act) hd.set("x-lw-act", "1");
+      o.headers = hd;
+      return of(input, o);
+    }).then(function (r) {
+      if (r.status === 402) r.clone().json().then(function (j) { if (j && j.lwgate) show(j); }).catch(function () {});
+      try { var tl = r.headers.get("x-lw-left"); if (tl !== null && r.status !== 402) tries(parseInt(tl, 10), parseInt(r.headers.get("x-lw-total") || "0", 10)); } catch (e) {}
+      return r;
+    });
+  };
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Coach | Learn...Wow!</title>
+<meta name="description" content="Practice job interviews and tough conversations at work with two coaches, a Mood Meter, STAR coaching and a full scorecard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --teal:#0e4f5c; --teal2:#14697a; --deep:#0a3a44; --ink:#1b232a; --muted:#5a6772;
+  --gold:#f2b33d; --gold2:#ffd98a; --cream:#f7f5ef; --card:#fff; --line:#e3e0d6;
+  --good:#1f9d55; --mid:#d98a00; --bad:#d1453b; --dana:#b5477a; --marcus:#2f6fb5;
+  --radius:16px; --shadow:0 6px 22px rgba(10,58,68,.10);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'Nunito Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--cream);color:var(--ink);line-height:1.55;font-size:17px}
+h1,h2,h3{font-family:'Fraunces',Georgia,serif;line-height:1.15;margin:0}
+button{font-family:inherit;cursor:pointer}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px 40px}
+.hidden{display:none!important}
+
+/* Banner */
+.banner{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:12px 16px 0;max-width:1040px;margin:0 auto}
+.bTile{position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background-size:cover;background-position:center;display:flex;align-items:flex-end;box-shadow:var(--shadow)}
+.bTile .em{position:absolute;top:50%;left:50%;transform:translate(-50%,-62%);font-size:clamp(26px,4vw,44px);filter:drop-shadow(0 3px 6px rgba(0,0,0,.25))}
+.bTile .cap{position:relative;width:100%;padding:6px 8px;font-size:12px;font-weight:800;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.55))}
+.bTile.hasImg .em{display:none}
+
+/* Hero */
+header.hero{background:var(--teal);color:#fff;border-radius:0 0 26px 26px;margin:12px auto 0;max-width:1040px;padding:24px 22px 22px;position:relative;overflow:hidden}
+header.hero:after{content:"";position:absolute;right:-60px;top:-60px;width:230px;height:230px;border-radius:50%;background:radial-gradient(var(--gold) 0,transparent 70%);opacity:.35}
+.hero h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+.hero h1 span{color:var(--gold)}
+.hero p{margin:6px 0 0;color:#d6e8ec;font-size:18px;max-width:640px}
+.heroCoaches{display:flex;gap:14px;margin-top:14px;flex-wrap:wrap;position:relative;z-index:1}
+.hc{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:4px 14px 4px 4px;font-size:14px}
+.hc .av{width:40px;height:40px}
+.hc b{display:block;font-size:15px}
+
+/* Panels */
+.panel{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-top:18px;position:relative}
+.panel h2{font-size:24px;color:var(--teal)}
+.sub{color:var(--muted);margin:4px 0 14px;font-size:15px}
+.step{display:inline-block;background:var(--gold);color:var(--deep);font-weight:800;border-radius:999px;font-size:12px;padding:2px 10px;margin-bottom:6px;letter-spacing:.5px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:9px 16px;font-weight:800;color:var(--teal);font-size:15px}
+.chip.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.chip small{display:block;font-weight:600;font-size:12px;opacity:.8}
+
+/* Doors */
+.doors{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.door{text-align:left;border:2px solid var(--line);background:#fff;border-radius:18px;padding:18px;transition:.15s;color:var(--ink);display:flex;flex-direction:column;gap:6px}
+.door:hover{border-color:var(--gold);transform:translateY(-2px);box-shadow:var(--shadow)}
+.door .di{font-size:40px;line-height:1}
+.door .dt{font-family:'Fraunces',serif;font-weight:800;font-size:24px;color:var(--teal)}
+.door .dd{font-size:15px;color:var(--muted)}
+.door ul{margin:4px 0 0;padding-left:20px;font-size:14.5px}
+.door .go{margin-top:auto;padding-top:8px;font-weight:800;color:var(--teal)}
+
+/* Forms */
+label.lb{display:block;font-weight:800;color:var(--teal);margin-top:12px}
+.ex{font-size:14px;color:var(--muted);margin:2px 0 6px}
+.note{font-size:13.5px;background:#fff7e3;border-left:4px solid var(--gold);border-radius:8px;padding:8px 12px;margin:6px 0 8px;color:#5b4a1d}
+textarea,input[type=text]{width:100%;border:2px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;background:#fff;color:var(--ink)}
+textarea{min-height:120px;resize:vertical}
+textarea:focus,input[type=text]:focus{outline:none;border-color:var(--gold)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.tab{border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px 16px;font-weight:800;color:var(--teal)}
+.tab.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}
+.tile{border:2px solid var(--line);background:#fff;border-radius:14px;padding:12px 10px;text-align:center;font-weight:800;color:var(--teal);transition:.15s}
+.tile:hover{border-color:var(--gold)}
+.tile.on{border-color:var(--teal);background:#eef6f7;box-shadow:0 0 0 3px rgba(242,179,61,.45)}
+.tile .ti{font-size:28px;display:block}
+.tile .td{display:block;font-weight:600;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+.tiles.six{grid-template-columns:repeat(3,1fr)}
+.btnRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.btn{border:none;border-radius:12px;padding:13px 20px;font-weight:800;font-size:16px;background:var(--teal);color:#fff;transition:.15s}
+.btn:hover:not(:disabled){background:var(--teal2)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.gold{background:var(--gold);color:var(--deep)}
+.btn.gold:hover:not(:disabled){background:#ffc457}
+.btn.ghost{background:#fff;color:var(--teal);border:2px solid var(--teal)}
+.btn.sm{padding:9px 14px;font-size:14px}
+.linkBtn{background:none;border:none;color:var(--teal);font-weight:800;text-decoration:underline;font-size:14px;padding:4px}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-weight:800;font-size:13px;margin:16px 0 6px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* Prep result */
+.prepTop{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.ring{width:110px;height:110px;flex:none}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+.box{border:2px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff}
+.box h3{font-size:18px;color:var(--teal);margin-bottom:6px}
+.box ul{margin:0;padding-left:20px}
+.box li{margin-bottom:6px;font-size:15.5px}
+.tw{border-top:1px dashed var(--line);padding:8px 0}
+.tw:first-of-type{border-top:0}
+.tw b{color:var(--teal)}
+.copyArea{white-space:pre-wrap;background:var(--cream);border-radius:12px;padding:12px 14px;font-size:15.5px}
+
+/* Session */
+.topBar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tag{display:inline-flex;gap:6px;align-items:center;background:var(--teal);color:#fff;border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px}
+.ctrls{display:flex;gap:6px;flex-wrap:wrap}
+.cbtn{border:2px solid var(--teal);background:#fff;color:var(--teal);border-radius:10px;padding:6px 11px;font-weight:800;font-size:13.5px}
+.cbtn:hover:not(:disabled){background:#eef6f7}
+.cbtn:disabled{opacity:.4;cursor:not-allowed}
+.cbtn.stop{border-color:var(--bad);color:var(--bad)}
+.stage{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;margin-top:14px;align-items:start}
+.who{display:flex;gap:12px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:12px}
+.who .em{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:32px;flex:none;box-shadow:inset 0 0 0 3px rgba(255,255,255,.5)}
+.who .nm{font-weight:800;color:var(--teal);font-size:17px}
+.who .rl{font-size:13.5px;color:var(--muted)}
+.who .sty{font-size:13px;margin-top:2px}
+.who .sty b{color:var(--teal)}
+.mood{border:2px solid var(--line);border-radius:14px;padding:12px}
+.mood .mt{display:flex;justify-content:space-between;font-weight:800;color:var(--teal);font-size:14px}
+.meter{height:14px;border-radius:999px;background:linear-gradient(90deg,#d1453b,#f2b33d 50%,#1f9d55);position:relative;margin-top:8px}
+.meter .pin{position:absolute;top:-5px;width:6px;height:24px;border-radius:3px;background:var(--deep);transform:translateX(-50%);transition:left .6s;box-shadow:0 0 0 2px #fff}
+.meter-l{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:4px}
+.scene{background:#eef6f7;border-radius:14px;padding:12px 14px;margin-top:12px;font-size:16px}
+.scene b{color:var(--teal)}
+.log{display:grid;gap:12px;margin-top:14px}
+.line{display:flex;gap:10px;align-items:flex-start}
+.line .em{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
+.line .bt{background:#fff;border:2px solid var(--line);border-radius:4px 16px 16px 16px;padding:10px 14px;max-width:88%}
+.line .bn{font-weight:800;color:var(--teal);font-size:13.5px}
+.line.q .bt{border-color:#cfe3e6;background:#f6fbfb}
+.line.u{flex-direction:row-reverse}
+.line.u .bt{border-radius:16px 4px 16px 16px;background:#fff8e8;border-color:#f3dfb0}
+.line.u .em{background:var(--gold);font-size:15px;font-weight:800;color:var(--deep)}
+.qtag{display:inline-block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;background:var(--teal);color:#fff;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+.cn{border:2px dashed #d7e6e8;border-radius:14px;padding:10px 12px;background:#fbfdfd}
+.cn .ch{font-weight:800;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.cGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cItem{display:flex;gap:8px;align-items:flex-start}
+.cItem .av{width:38px;height:38px;flex:none}
+.cItem .cnm{font-weight:800;font-size:14px}
+.cItem p{margin:2px 0;font-size:14.5px}
+.plus{color:var(--good);font-weight:800}
+.minus{color:var(--bad);font-weight:800}
+.star{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px}
+.star span.k{width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;background:#eee;color:#999}
+.star span.k.on{background:var(--good);color:#fff}
+.deb{margin-top:8px;background:#fff7e3;border-radius:10px;padding:8px 12px;font-size:14.5px}
+.deb b{color:var(--deep)}
+.answer{margin-top:14px;border-top:2px solid var(--line);padding-top:12px}
+.answer .ah{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.answer .ah b{color:var(--teal)}
+.answer textarea{min-height:110px}
+.thinking{display:flex;align-items:center;gap:10px;color:var(--teal);font-weight:700;padding:6px 2px}
+.spin{width:24px;height:24px;border:4px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.err{background:#fdecea;color:#8a1f17;border-radius:12px;padding:10px 14px;margin-top:12px;font-weight:700}
+.safe{background:#fff1ee;border:2px solid #f2b8ab;border-radius:14px;padding:14px;margin-top:12px}
+.safe b{color:#8a1f17}
+.timeout{margin-top:12px;border:2px solid var(--gold);border-radius:14px;padding:14px;background:#fffdf6}
+.timeout .th{display:flex;justify-content:space-between;align-items:center}
+.timeout h3{font-size:19px;color:var(--teal)}
+.starBox{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin-top:8px;font-size:15px}
+.starBox b{color:var(--teal)}
+.endBar{margin-top:14px;background:var(--teal);color:#fff;border-radius:14px;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.endBar p{margin:0;font-weight:700}
+.paused{position:absolute;inset:0;background:rgba(247,245,239,.94);border-radius:var(--radius);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:90px;gap:10px;z-index:5;text-align:center}
+.paused h3{font-size:28px;color:var(--teal)}
+.mic.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+
+/* Report */
+.verdict{background:var(--teal);color:#fff;border-radius:16px;padding:18px;margin-top:12px}
+.verdict .vt{color:var(--gold2);font-weight:800;text-transform:uppercase;font-size:13px;letter-spacing:1px}
+.verdict h3{font-size:30px;margin-top:4px}
+.verdict p{margin:8px 0 0;color:#e2f0f2}
+.verdict q{display:block;margin-top:10px;font-style:italic;color:#fff}
+.scores{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.sc{border:2px solid var(--line);border-radius:14px;padding:12px}
+.sc .sl{font-weight:800;color:var(--teal);font-size:14px}
+.sc .sv{font-family:'Fraunces',serif;font-weight:800;font-size:30px;color:var(--deep)}
+.sc .sv small{font-size:15px;color:var(--muted)}
+.sc .bar{height:8px;border-radius:999px;background:#eee;margin:4px 0 6px;overflow:hidden}
+.sc .bar i{display:block;height:100%;border-radius:999px}
+.sc p{margin:0;font-size:14px}
+.sc .prev{font-size:12.5px;font-weight:800;color:var(--muted)}
+.overall{display:flex;align-items:center;gap:12px;margin-top:10px;font-weight:800;color:var(--teal)}
+.overall .big{font-family:'Fraunces',serif;font-size:40px;color:var(--deep)}
+.secLabel{margin-top:22px;font-family:'Fraunces',serif;font-weight:800;font-size:21px;color:var(--teal)}
+.moodChart{margin-top:10px}
+.share{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thread{display:grid;gap:10px;margin-top:12px}
+.msg{padding:10px 14px;border-radius:12px;white-space:pre-wrap;font-size:16px}
+.msg.u{background:#fff8e8;border:1px solid #f3dfb0;justify-self:end;max-width:85%}
+.msg.a{background:#fff;border:1px solid var(--line)}
+.msg.c{background:#eef6f7;border:1px solid #cfe3e6}
+.disc{font-size:13px;color:var(--muted);background:#f0eee7;border-radius:10px;padding:8px 12px;margin-top:14px}
+footer{text-align:center;color:var(--muted);font-size:13px;margin-top:26px}
+
+@media (max-width:860px){
+  .banner{grid-template-columns:repeat(6,40%);overflow-x:auto;scroll-snap-type:x mandatory}
+  .bTile{scroll-snap-align:start}
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .stage{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  body{font-size:16px}
+  .doors,.cols,.cGrid{grid-template-columns:1fr}
+  .tiles.six{grid-template-columns:repeat(2,1fr)}
+  .scores{grid-template-columns:repeat(2,1fr)}
+  .panel{padding:16px}
+  .btn{flex:1 1 100%}
+  .line .bt{max-width:100%}
+}
+@media print{
+  body{background:#fff}
+  .banner,header.hero,footer,.noPrint,#home,#ivSetup,#jobSetup,#session{display:none!important}
+  #report{display:block!important}
+  .panel{box-shadow:none;border:1px solid #ddd}
+}
+</style>
+</head>
+<body>
+
+<!-- Banner of images: upload banner1.jpg … banner6.jpg to the repo to replace the illustrated tiles -->
+<div class="banner" id="banner"></div>
+
+<header class="hero">
+  <h1>Job <span>Coach</span></h1>
+  <p>Practice the interview. Practice the hard talks at work. Two coaches watch every answer and tell you what worked and what to fix.</p>
+  <div class="heroCoaches" id="heroCoaches"></div>
+</header>
+
+<div class="wrap">
+
+  <!-- HOME -->
+  <section id="home">
+    <div class="panel">
+      <span class="step">STEP 1</span>
+      <h2>Pick your level</h2>
+      <p class="sub">The level sets how hard the other person pushes. You can change it any time you start over.</p>
+      <div class="chips" id="levels"></div>
+    </div>
+    <div class="panel">
+      <span class="step">STEP 2</span>
+      <h2>Choose a door</h2>
+      <p class="sub">Every session has a new person with a new personality, so no two practices are the same.</p>
+      <div class="doors">
+        <button class="door" type="button" id="doorIv">
+          <span class="di">🎤</span><span class="dt">Interviews</span>
+          <span class="dd">A live mock interview with a random interviewer.</span>
+          <ul><li>Paste the job and your resume for a match check, resume tips and a cover note</li><li>Or just pick an industry and go</li><li>STAR coaching, a Mood Meter and a full Scorecard</li></ul>
+          <span class="go">Start an interview →</span>
+        </button>
+        <button class="door" type="button" id="doorJob">
+          <span class="di">💼</span><span class="dt">On the Job</span>
+          <span class="dd">Role-play the conversations people dread at work.</span>
+          <ul><li>Your boss, coworkers, clients, managing people, tough calls, career moves</li><li>Or describe your own real situation</li><li>Coaches score your tone, clarity and how it ends</li></ul>
+          <span class="go">Practice a conversation →</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- INTERVIEW SETUP -->
+  <section id="ivSetup" class="hidden">
+    <div class="panel">
+      <div class="topBar"><span class="tag">🎤 Interviews · <span class="lvlName"></span></span><div class="ctrls"><button class="cbtn" type="button" data-home>🏠 Back to Start</button></div></div>
+      <h2 style="margin-top:12px">How do you want to prepare?</h2>
+      <div class="tabs"><button class="tab on" type="button" data-ivtab="paste">📄 Paste the job</button><button class="tab" type="button" data-ivtab="pick">🏢 Pick an industry</button></div>
+
+      <div id="ivPaste">
+        <label class="lb" for="jd">The job description</label>
+        <p class="ex">Copy the full job posting from the job site and paste it here: title, duties and requirements.</p>
+        <textarea id="jd" maxlength="6000"></textarea>
+        <label class="lb" for="resume">Your resume (optional, but it makes the coaching much sharper)</label>
+        <div class="note">🔒 Remove your phone number and home address before pasting. Nothing you paste is saved. It's used for this visit only.</div>
+        <textarea id="resume" maxlength="6000"></textarea>
+        <div class="btnRow"><button class="btn gold" type="button" id="prepGo">Check my match</button><button class="btn ghost" type="button" id="skipPrep">Skip the match, start the interview</button></div>
+        <div id="prepOut"></div>
+      </div>
+
+      <div id="ivPick" class="hidden">
+        <p class="sub" style="margin-top:8px">No job posting handy? Pick an industry and the interviewer will fit it.</p>
+        <div class="tiles" id="industries"></div>
+        <label class="lb" for="roleIn">Job title (optional)</label>
+        <p class="ex">For example: Office Manager, Registered Nurse, Software Developer, Store Supervisor.</p>
+        <input type="text" id="roleIn" maxlength="80">
+        <div class="btnRow"><button class="btn gold" type="button" id="pickGo" disabled>Start the interview</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ON THE JOB SETUP -->
+  <section id="jobSetup" class="hidden">
+    <div class="panel">
+      <div class="topBar"><span class="tag">💼 On the Job · <span class="lvlName"></span></span><div class="ctrls"><button class="cbtn" type="button" data-home>🏠 Back to Start</button></div></div>
+      <h2 style="margin-top:12px">Pick a category</h2>
+      <p class="sub">Tap one and you'll get a realistic situation from that part of work life.</p>
+      <div class="tiles six" id="jobCats"></div>
+      <div class="or">OR</div>
+      <h3 style="color:var(--teal);font-size:20px">✏️ Describe your own situation</h3>
+      <p class="ex">For example: My manager keeps giving my projects to someone else, and I want to bring it up without sounding bitter.</p>
+      <textarea id="ownSit" maxlength="800" style="min-height:90px"></textarea>
+      <div id="clarifyBox" class="hidden">
+        <div class="timeout" style="margin-top:10px"><h3>🗨️ One quick question from the coaches</h3><p id="clarifyQ" style="margin:6px 0 8px"></p><input type="text" id="clarifyA" maxlength="400"></div>
+      </div>
+      <div class="btnRow"><button class="btn gold" type="button" id="ownGo">Practice my situation</button><button class="btn ghost" type="button" id="surprise">🎲 Surprise me</button></div>
+      <div id="jobSetupMsg"></div>
+    </div>
+  </section>
+
+  <!-- SESSION (both doors) -->
+  <section id="session" class="hidden">
+    <div class="panel" id="sessPanel">
+      <div class="paused hidden" id="pausedOv"><h3>⏸ Paused</h3><p>Take a breath. Nothing moves until you come back.</p><button class="btn gold" type="button" id="resumeBtn">▶ Continue</button></div>
+      <div class="topBar">
+        <span class="tag" id="sTag"></span>
+        <div class="ctrls">
+          <button class="cbtn" type="button" id="pauseBtn">⏸ Pause</button>
+          <button class="cbtn" type="button" id="restartBtn">⟲ Restart</button>
+          <button class="cbtn stop" type="button" id="stopBtn">⏹ Stop &amp; Get Report</button>
+          <button class="cbtn" type="button" data-home>🏠 Back to Start</button>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="who" id="whoCard"></div>
+        <div class="mood"><div class="mt"><span>📈 Mood Meter</span><span id="moodWord">Neutral</span></div><div class="meter"><span class="pin" id="moodPin" style="left:50%"></span></div><div class="meter-l"><span>Losing them</span><span>Neutral</span><span>Won them over</span></div></div>
+      </div>
+      <div id="sceneBox"></div>
+      <div class="log" id="log"></div>
+      <div id="sessMsg"></div>
+      <div class="answer" id="answerBox">
+        <div class="ah"><b id="ansLabel">Your answer</b><span id="qCount" style="font-size:13.5px;color:var(--muted);font-weight:800"></span></div>
+        <p class="ex" id="ansHint">Answer the way you would out loud. Tap Timeout if you want the coaches' help first.</p>
+        <textarea id="ans" maxlength="3000"></textarea>
+        <div class="btnRow">
+          <button class="btn gold" type="button" id="sendBtn">Send</button>
+          <button class="btn ghost sm" type="button" id="toBtn">⏱ Timeout: ask the coaches</button>
+          <button class="btn ghost sm mic hidden" type="button" id="micBtn">🎤 Speak</button>
+        </div>
+        <div id="toOut"></div>
+      </div>
+      <div id="endOut"></div>
+    </div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="report" class="hidden">
+    <div class="panel" id="repPanel"></div>
+  </section>
+
+  <footer>Job Coach · Learn...Wow! · Practice and coaching created by AI. Not legal, HR or career-placement advice.</footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- Data ---------- */
+var BANNER = [
+  {em:'🤝', cap:'The handshake', g:'linear-gradient(135deg,#0e4f5c,#3c8d9c)'},
+  {em:'🗂️', cap:'Across the desk', g:'linear-gradient(135deg,#f2b33d,#e0782f)'},
+  {em:'🪑', cap:'The waiting room', g:'linear-gradient(135deg,#6b5b4b,#b39b80)'},
+  {em:'💻', cap:'The video call', g:'linear-gradient(135deg,#2f6fb5,#7fb0e6)'},
+  {em:'📄', cap:'Your resume', g:'linear-gradient(135deg,#b5477a,#e48bb2)'},
+  {em:'☕', cap:'The coffee meeting', g:'linear-gradient(135deg,#1f9d55,#8fd36a)'}
+];
+var LEVELS = [['easy','🙂 Easy','Friendly and patient'],['medium','😐 Medium','Professional, a few curveballs'],['tough','😤 Tough','Skeptical and pushes back']];
+var INDUSTRIES = [['Tech','💻'],['Healthcare','🩺'],['Retail','🛍️'],['Finance','📊'],['Education','🍎'],['Hospitality','🏨'],['Trades','🔧'],['Office & Admin','🗄️']];
+var JOBCATS = [
+  ['boss','🧑‍💼','Your Boss','Feedback, pushback, being overlooked'],
+  ['coworkers','👥','Coworkers','Credit taken, not pulling their weight'],
+  ['clients','📞','Customers & Clients','Upset customers, scope creep, complaints'],
+  ['managing','🧭','Managing People','Tough feedback, saying no, lateness'],
+  ['tough','⚖️','Tough Calls','A mistake, a late project, disagreeing'],
+  ['career','🚀','Career Moves','Raises, promotions, resigning, offers']
+];
+var SCORE_IV = [['clarity','Clarity'],['confidence','Confidence'],['examples','Specific Examples'],['fit','Fit for the Role'],['listening','Listening'],['closing','How You Closed']];
+var SCORE_JOB = [['tone','Tone'],['clarity','Clarity'],['listening','Listening'],['solving','Problem Solving'],['ground','Standing Your Ground'],['goal','Reaching Your Goal']];
+
+/* ---------- Coach faces ---------- */
+function face(id){
+  var dana = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Coach Dana"><circle cx="50" cy="50" r="50" fill="#b5477a"/><path d="M22 62 Q18 26 50 22 Q82 26 78 62 Q76 44 50 40 Q24 44 22 62Z" fill="#5a3324"/><circle cx="50" cy="56" r="25" fill="#e8b48e"/><path d="M27 52 Q30 32 50 31 Q70 32 73 52 Q64 40 50 40 Q36 40 27 52Z" fill="#5a3324"/><circle cx="41" cy="55" r="3.2" fill="#1b232a"/><circle cx="59" cy="55" r="3.2" fill="#1b232a"/><path d="M41 66 Q50 74 59 66" stroke="#8a3324" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="34" cy="63" r="3.5" fill="#f08c7a" opacity=".5"/><circle cx="66" cy="63" r="3.5" fill="#f08c7a" opacity=".5"/><circle cx="25" cy="62" r="2.6" fill="#f2b33d"/><circle cx="75" cy="62" r="2.6" fill="#f2b33d"/><path d="M32 88 Q50 80 68 88 L68 100 L32 100Z" fill="#fff"/></svg>';
+  var marcus = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Coach Marcus"><circle cx="50" cy="50" r="50" fill="#2f6fb5"/><circle cx="50" cy="56" r="25" fill="#9a6a48"/><path d="M26 50 Q26 28 50 27 Q74 28 74 50 Q68 36 50 36 Q32 36 26 50Z" fill="#1f1a17"/><circle cx="41" cy="55" r="3.2" fill="#1b232a"/><circle cx="59" cy="55" r="3.2" fill="#1b232a"/><path d="M34 49 L46 48 M54 48 L66 49" stroke="#1f1a17" stroke-width="2.6" stroke-linecap="round"/><path d="M38 68 Q50 77 62 68 Q50 72 38 68Z" fill="#fff" stroke="#5a2a1a" stroke-width="2"/><path d="M36 70 Q50 84 64 70" stroke="#1f1a17" stroke-width="3" fill="none" opacity=".55"/><path d="M30 88 L50 82 L70 88 L70 100 L30 100Z" fill="#f2b33d"/><path d="M47 84 L50 96 L53 84Z" fill="#0e4f5c"/></svg>';
+  return id === 'marcus' ? marcus : dana;
+}
+var COACH = {dana:{name:'Coach Dana',role:'Hiring-manager view',color:'var(--dana)'}, marcus:{name:'Coach Marcus',role:'Communication coach',color:'var(--marcus)'}};
+
+/* ---------- State (this visit only, nothing saved) ---------- */
+var S = { level:'medium', door:null, prep:null, jd:'', resume:'', industry:'', role:'', category:'', own:'', clarify:'',
+  sess:null, busy:false, paused:false, report:null, prevScores:null, thread:[], probesLeft:0 };
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function paras(t){ return String(t||'').split(/\n\s*\n/).map(function(p){ return '<p style="margin:0 0 10px">'+esc(p.trim()).replace(/\n/g,'<br>')+'</p>'; }).join(''); }
+function show(id){ var was = document.querySelector('section:not(.hidden)'); ['home','ivSetup','jobSetup','session','report'].forEach(function(s){ $(s).classList.toggle('hidden', s!==id); }); postHeight(); if (!was || was.id !== id) { try { parent.postMessage({type:'job-coach-top'}, '*'); } catch(e){} } }
+function lvlLabel(){ return {easy:'Easy',medium:'Medium',tough:'Tough'}[S.level]; }
+function think(el, text){ el.innerHTML = '<div class="thinking"><span class="spin"></span>'+esc(text)+'</div>'; postHeight(); }
+function errBox(el, msg, retry){ el.innerHTML = '<div class="err">'+esc(msg)+(retry?' <button class="linkBtn" type="button" data-retry>Try Again</button>':'')+'</div>'; if(retry){ el.querySelector('[data-retry]').onclick = retry; } postHeight(); }
+function scrollTo(el){ try{ el.scrollIntoView({behavior:'smooth', block:'nearest'}); }catch(e){} }
+
+/* ---------- API ---------- */
+function api(body){
+  return fetch('/api/coach', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+    .then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){
+        if (r.status === 402) throw new Error('lw');
+        if (!r.ok) throw new Error(j.message || j.error || 'Something went wrong. Please try again.');
+        if (j.ok === false) throw new Error(j.message || 'The coaches lost their notes for a second. Please try again.');
+        return j;
+      });
+    });
+}
+function apiErr(e){ return e && e.message === 'lw' ? 'Members only: join LearnWow to keep practicing.' : (e && e.message) || 'Something went wrong. Please try again.'; }
+
+/* ---------- Home ---------- */
+function renderBanner(){
+  $('banner').innerHTML = BANNER.map(function(b,i){ return '<div class="bTile" data-i="'+(i+1)+'" style="background-image:'+b.g+'"><span class="em">'+b.em+'</span><span class="cap">'+esc(b.cap)+'</span></div>'; }).join('');
+  BANNER.forEach(function(b,i){ var img=new Image(); img.onload=function(){ var t=document.querySelector('.bTile[data-i="'+(i+1)+'"]'); if(t){ t.style.backgroundImage='url(banner'+(i+1)+'.jpg)'; t.classList.add('hasImg'); } }; img.src='banner'+(i+1)+'.jpg'; });
+}
+function renderHome(){
+  $('heroCoaches').innerHTML = ['dana','marcus'].map(function(k){ return '<div class="hc"><span class="av">'+face(k)+'</span><span><b>'+COACH[k].name+'</b>'+COACH[k].role+'</span></div>'; }).join('');
+  $('levels').innerHTML = LEVELS.map(function(l){ return '<button type="button" class="chip'+(S.level===l[0]?' on':'')+'" data-level="'+l[0]+'">'+l[1]+'<small>'+l[2]+'</small></button>'; }).join('');
+  $('industries').innerHTML = INDUSTRIES.map(function(x){ return '<button type="button" class="tile'+(S.industry===x[0]?' on':'')+'" data-ind="'+esc(x[0])+'"><span class="ti">'+x[1]+'</span>'+esc(x[0])+'</button>'; }).join('');
+  $('jobCats').innerHTML = JOBCATS.map(function(c){ return '<button type="button" class="tile" data-cat="'+c[0]+'"><span class="ti">'+c[1]+'</span>'+esc(c[2])+'<span class="td">'+esc(c[3])+'</span></button>'; }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('.lvlName'), function(e){ e.textContent = lvlLabel(); });
+}
+document.addEventListener('click', function(e){
+  var t;
+  if ((t = e.target.closest('[data-level]'))) { S.level = t.getAttribute('data-level'); renderHome(); return; }
+  if ((t = e.target.closest('[data-ind]'))) { S.industry = t.getAttribute('data-ind'); renderHome(); $('pickGo').disabled = false; return; }
+  if ((t = e.target.closest('[data-cat]'))) { startJob(t.getAttribute('data-cat'), ''); return; }
+  if ((t = e.target.closest('[data-ivtab]'))) { var w = t.getAttribute('data-ivtab'); Array.prototype.forEach.call(document.querySelectorAll('[data-ivtab]'), function(b){ b.classList.toggle('on', b===t); }); $('ivPaste').classList.toggle('hidden', w!=='paste'); $('ivPick').classList.toggle('hidden', w!=='pick'); postHeight(); return; }
+  if ((t = e.target.closest('[data-home]'))) { goHome(); return; }
+  if ((t = e.target.closest('[data-copy]'))) { copyText($(t.getAttribute('data-copy')).innerText, t); return; }
+});
+function goHome(){ stopMic(); S.sess=null; S.busy=false; setPaused(false); S.prevScores=null; renderHome(); show('home'); }
+$('doorIv').onclick = function(){ S.door='interview'; renderHome(); show('ivSetup'); };
+$('doorJob').onclick = function(){ S.door='job'; renderHome(); $('clarifyBox').classList.add('hidden'); $('ownGo').textContent='Practice my situation'; $('jobSetupMsg').innerHTML=''; show('jobSetup'); };
+
+/* ---------- Interview prep ---------- */
+$('prepGo').onclick = runPrep;
+function runPrep(){
+  var jd = $('jd').value.trim(), resume = $('resume').value.trim();
+  if (jd.length < 40) { $('jd').focus(); errBox($('prepOut'), 'Paste the job description first (a few lines at least).'); return; }
+  S.jd = jd; S.resume = resume;
+  $('prepGo').disabled = true;
+  think($('prepOut'), 'Coach Dana is reading the job and your resume…');
+  api({action:'prep', jd:jd, resume:resume || '(no resume pasted: coach from the job description only, and say so)'}).then(function(j){
+    $('prepGo').disabled = false;
+    if (j.off) { errBox($('prepOut'), j.message); return; }
+    S.prep = j; S.role = j.role;
+    renderPrep(j);
+  }).catch(function(e){ $('prepGo').disabled = false; errBox($('prepOut'), apiErr(e), runPrep); });
+}
+function ring(score){
+  var r=46, c=2*Math.PI*r, off=c*(1-score/100), col = score>=75?'#1f9d55':score>=55?'#f2b33d':'#d1453b';
+  return '<svg class="ring" viewBox="0 0 110 110"><circle cx="55" cy="55" r="'+r+'" fill="none" stroke="#eee" stroke-width="12"/><circle cx="55" cy="55" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="12" stroke-linecap="round" stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" transform="rotate(-90 55 55)"/><text x="55" y="58" text-anchor="middle" font-family="Fraunces,serif" font-weight="800" font-size="28" fill="#0a3a44">'+score+'</text><text x="55" y="76" text-anchor="middle" font-size="11" font-weight="800" fill="#5a6772">MATCH</text></svg>';
+}
+function renderPrep(j){
+  var h = '<div class="panel" style="box-shadow:none;border:2px solid var(--line);padding:16px">'+
+    '<div class="topBar"><h2>Your match: '+esc(j.role)+'</h2><button class="cbtn" type="button" id="prepClose">✕ Close</button></div>'+
+    '<div class="prepTop" style="margin-top:10px">'+ring(j.score)+'<div style="flex:1;min-width:220px"><div style="font-weight:800;color:var(--muted);font-size:14px">'+esc(j.companyType)+'</div><p style="margin:4px 0 0">'+esc(j.summary)+'</p></div></div>'+
+    '<div class="cols"><div class="box"><h3>✅ Strongest matches</h3><ul>'+j.strengths.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>'+
+    '<div class="box"><h3>⚠️ Gaps (and how to handle them)</h3><ul>'+j.gaps.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div></div>'+
+    (j.tweaks.length ? '<div class="box" style="margin-top:14px"><h3>✏️ Resume updates</h3>'+j.tweaks.map(function(t){ return '<div class="tw"><b>'+esc(t.change)+'</b><br>'+esc(t.better)+'</div>'; }).join('')+'</div>' : '')+
+    '<div class="box" style="margin-top:14px"><div class="topBar"><h3>💌 Your custom cover note</h3><button class="cbtn" type="button" data-copy="coverTxt">📋 Copy</button></div><div class="copyArea" id="coverTxt">'+esc(j.coverNote)+'</div></div>'+
+    '<div class="box" style="margin-top:14px"><h3>🎯 Questions you\'ll likely get</h3><ul>'+j.likely.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>'+
+    '<div class="btnRow"><button class="btn gold" type="button" id="prepStart">🎤 Start the interview for this job</button></div></div>';
+  $('prepOut').innerHTML = h;
+  $('prepClose').onclick = function(){ $('prepOut').innerHTML=''; postHeight(); };
+  $('prepStart').onclick = function(){ startInterview(); };
+  postHeight();
+}
+$('skipPrep').onclick = function(){
+  var jd = $('jd').value.trim();
+  if (jd.length < 40) { $('jd').focus(); errBox($('prepOut'), 'Paste the job description first, or use "Pick an industry".'); return; }
+  S.jd = jd; S.prep = null; startInterview();
+};
+$('pickGo').onclick = function(){ S.prep = null; S.jd = ''; S.role = $('roleIn').value.trim(); startInterview(); };
+
+/* ---------- Session helpers ---------- */
+function setMood(v, word){
+  v = Math.max(0, Math.min(100, Math.round(v)));
+  $('moodPin').style.left = v + '%';
+  $('moodWord').textContent = word || (v>=70?'Interested':v>=45?'Neutral':'Losing interest');
+}
+function whoCard(p, sub){
+  return '<span class="em" style="background:'+esc(p.color)+'">'+esc(p.emoji)+'</span><div><div class="nm">'+esc(p.name)+'</div><div class="rl">'+esc(sub)+'</div><div class="sty"><b>Style:</b> '+esc(p.style || p.personality)+'</div></div>';
+}
+function addLine(kind, name, text, extra){
+  var p = S.sess.person;
+  var div = document.createElement('div');
+  div.className = 'line ' + kind;
+  var av = kind === 'u' ? '<span class="em">You</span>' : '<span class="em" style="background:'+esc(p.color)+'">'+esc(p.emoji)+'</span>';
+  div.innerHTML = av + '<div class="bt"><div class="bn">'+esc(name)+(extra||'')+'</div>'+paras(text)+'</div>';
+  $('log').appendChild(div); postHeight(); return div;
+}
+function coachNotes(j){
+  var div = document.createElement('div');
+  div.className = 'cn';
+  var c = j.coaches || [];
+  var h = '<div class="ch"><span>🧑‍🏫 Coach notes</span></div><div class="cGrid">'+
+    c.map(function(x,i){ var k = i ? 'marcus' : 'dana'; return '<div class="cItem"><span class="av">'+face(k)+'</span><div><div class="cnm" style="color:'+COACH[k].color+'">'+esc(x.name)+'</div>'+(x.plus?'<p><span class="plus">+</span> '+esc(x.plus)+'</p>':'')+(x.minus?'<p><span class="minus">–</span> '+esc(x.minus)+'</p>':'')+'</div></div>'; }).join('')+'</div>';
+  if (j.star && j.star.applies) {
+    h += '<div class="star"><b style="color:var(--teal)">STAR check:</b>'+['s','t','a','r'].map(function(k){ return '<span class="k'+(j.star[k]?' on':'')+'" title="'+{s:'Situation',t:'Task',a:'Action',r:'Result'}[k]+'">'+k.toUpperCase()+'</span>'; }).join('')+(j.star.tip?'<span>'+esc(j.star.tip)+'</span>':'')+'</div>';
+  }
+  if (j.debate) h += '<div class="deb">🗣️ <b>The coaches disagree'+(j.debate.topic?' on '+esc(j.debate.topic):'')+':</b><br><b style="color:var(--dana)">Dana:</b> '+esc(j.debate.dana)+'<br><b style="color:var(--marcus)">Marcus:</b> '+esc(j.debate.marcus)+'</div>';
+  div.innerHTML = h;
+  $('log').appendChild(div); postHeight();
+}
+function safetyCard(note){
+  $('sessMsg').innerHTML = '<div class="safe"><b>Let\'s pause the practice for a moment.</b><p style="margin:6px 0 10px">'+esc(note)+'</p><button class="btn sm" type="button" data-home>🏠 Back to Start</button></div>';
+  $('answerBox').classList.add('hidden'); postHeight();
+}
+function setBusy(b, label){
+  S.busy = b;
+  $('sendBtn').disabled = b || S.paused; $('toBtn').disabled = b || S.paused; $('ans').disabled = b || S.paused;
+  $('stopBtn').disabled = b; $('restartBtn').disabled = b;
+  if (b) think($('sessMsg'), label || 'Thinking…'); else if (!$('sessMsg').querySelector('.safe')) $('sessMsg').innerHTML = '';
+}
+function setPaused(p){
+  S.paused = p;
+  $('pausedOv').classList.toggle('hidden', !p);
+  $('pauseBtn').textContent = p ? '▶ Continue' : '⏸ Pause';
+  $('sendBtn').disabled = p || S.busy; $('toBtn').disabled = p || S.busy; $('ans').disabled = p || S.busy;
+  if (p) stopMic();
+}
+$('pauseBtn').onclick = function(){ setPaused(!S.paused); };
+$('resumeBtn').onclick = function(){ setPaused(false); $('ans').focus(); };
+$('restartBtn').onclick = function(){ if (!S.sess) return; if (!confirmInline('restart')) return; S.prevScores = null; if (S.sess.door === 'interview') startInterview(); else startJob(S.category, S.own); };
+$('stopBtn').onclick = function(){ if (!S.sess || S.busy) return; if (!S.sess.history.some(function(h){ return h.who==='user'; })) { $('sessMsg').innerHTML = '<div class="err">Answer at least once and the coaches will have something to score.</div>'; postHeight(); return; } runReport(true); };
+var confirmAt = {};
+function confirmInline(k){ var now = Date.now(); if (confirmAt[k] && now - confirmAt[k] < 4000) { confirmAt[k]=0; return true; } confirmAt[k] = now; $('sessMsg').innerHTML = '<div class="err" style="background:#fff7e3;color:#5b4a1d">Tap ⟲ Restart again to start over with a new '+(S.sess.door==='interview'?'interviewer':'situation')+'.</div>'; postHeight(); return false; }
+function resetSession(door, person, sub){
+  stopMic(); setPaused(false);
+  S.sess = {door:door, person:person, sub:sub, history:[], moods:[], done:false};
+  S.report = null; S.thread = [];
+  $('sTag').textContent = (door==='interview'?'🎤 Interviews':'💼 On the Job') + ' · ' + lvlLabel();
+  $('whoCard').innerHTML = whoCard(person, sub);
+  $('log').innerHTML = ''; $('sessMsg').innerHTML = ''; $('toOut').innerHTML = ''; $('endOut').innerHTML = ''; $('sceneBox').innerHTML = '';
+  $('ans').value = ''; $('answerBox').classList.remove('hidden');
+  setMood(door==='interview'?60:45, 'Neutral');
+  show('session');
+}
+
+/* ---------- Interviews ---------- */
+function startInterview(replay){
+  show('session');
+  $('whoCard').innerHTML = ''; $('log').innerHTML=''; $('sceneBox').innerHTML=''; $('endOut').innerHTML=''; $('toOut').innerHTML='';
+  $('answerBox').classList.add('hidden');
+  $('sTag').textContent = '🎤 Interviews · ' + lvlLabel();
+  if (replay && S.lastIv) { beginInterview(S.lastIv, true); return; }
+  S.busy = true; think($('sessMsg'), 'Finding your interviewer…');
+  api({action:'interview_start', level:S.level, industry:S.industry, role:S.role, prep:S.prep, jd:S.jd}).then(function(j){
+    S.busy = false; S.lastIv = j; beginInterview(j, false);
+  }).catch(function(e){ S.busy = false; errBox($('sessMsg'), apiErr(e), function(){ startInterview(); }); });
+}
+function beginInterview(j, replay){
+  var p = j.interviewer;
+  resetSession('interview', p, p.title + ' · ' + p.company);
+  S.sess.role = j.role; S.sess.questions = j.questions.map(function(q){ return {q:q.q, type:q.type}; }); S.sess.qi = 0;
+  S.probesLeft = S.level==='tough' ? 2 : S.level==='medium' ? 1 : 0;
+  if (replay) $('sceneBox').innerHTML = '<div class="scene">🔁 <b>Replay:</b> same interviewer, same questions. Use the coaches\' tips and beat your last score.</div>';
+  addLine('q', p.name, j.greeting || ('Thanks for coming in. Let\'s talk about the '+j.role+' role.'));
+  S.sess.history.push({who:'them', name:p.name, text:j.greeting});
+  askQuestion();
+}
+function askQuestion(){
+  var s = S.sess, q = s.questions[s.qi];
+  var label = q.type==='behavioral'?'Behavioral':q.type==='curveball'?'Curveball':q.type==='closing'?'Your turn':q.type==='probe'?'Follow-up':'';
+  addLine('q', s.person.name, q.q, label ? '<span class="qtag">'+label+'</span>' : '');
+  s.history.push({who:'them', name:s.person.name, text:q.q});
+  var mainCount = s.questions.filter(function(x){ return x.type!=='probe'; }).length;
+  var mainIdx = s.questions.slice(0, s.qi+1).filter(function(x){ return x.type!=='probe'; }).length;
+  $('qCount').textContent = 'Question ' + mainIdx + ' of ' + mainCount;
+  $('ansLabel').textContent = q.type==='closing' ? 'Your question for them' : 'Your answer';
+  $('ansHint').textContent = q.type==='closing' ? 'Ask a smart question about the role, the team or what success looks like. It counts!' : q.type==='behavioral' ? 'A "tell me about a time" question: try STAR (Situation, Task, Action, Result). Tap Timeout for an outline.' : 'Answer the way you would out loud. Tap Timeout if you want the coaches\' help first.';
+  $('answerBox').classList.remove('hidden'); $('toOut').innerHTML = '';
+  setBusy(false); $('ans').value = ''; postHeight();
+}
+function sendInterview(){
+  var s = S.sess, a = $('ans').value.trim();
+  if (!a) { $('ans').focus(); return; }
+  stopMic();
+  var q = s.questions[s.qi], last = q.type === 'closing';
+  addLine('u', 'You', a);
+  var hist = s.history.slice();
+  s.history.push({who:'user', text:a});
+  $('ans').value = ''; $('toOut').innerHTML = '';
+  setBusy(true, s.person.name + ' is listening…');
+  api({action:'interview_turn', level:S.level, interviewer:s.person, role:s.role, history:hist, question:q, answer:a, qIndex:s.qi, total:s.questions.length, last:last, probesLeft:S.probesLeft}).then(function(j){
+    setBusy(false);
+    if (j.safety) { safetyCard(j.safetyNote); return; }
+    if (j.reacts) { addLine('q', s.person.name, j.reacts); s.history.push({who:'them', name:s.person.name, text:j.reacts}); }
+    s.moods.push(j.mood); setMood(j.mood, j.moodWord);
+    coachNotes(j);
+    if (j.probe && S.probesLeft > 0 && !last) { S.probesLeft--; s.questions.splice(s.qi+1, 0, {q:j.probe, type:'probe'}); }
+    if (last || s.qi >= s.questions.length - 1) { finishSession('That\'s the end of the interview. Ready for your verdict and Scorecard?'); return; }
+    s.qi++; askQuestion();
+  }).catch(function(e){ setBusy(false); s.history.pop(); $('ans').value = a; $('log').lastChild && $('log').removeChild($('log').lastChild); errBox($('sessMsg'), apiErr(e)); });
+}
+
+/* ---------- On the Job ---------- */
+$('ownGo').onclick = function(){
+  var t = $('ownSit').value.trim();
+  if (!t) { $('ownSit').focus(); return; }
+  if (!$('clarifyBox').classList.contains('hidden')) { var a = $('clarifyA').value.trim(); if (!a) { $('clarifyA').focus(); return; } S.clarify = a; }
+  else S.clarify = '';
+  startJob('', t);
+};
+$('surprise').onclick = function(){ startJob(JOBCATS[Math.floor(Math.random()*JOBCATS.length)][0], ''); };
+function startJob(cat, own, replay){
+  S.category = cat; S.own = own;
+  if (replay && S.lastJob) { beginJob(S.lastJob, true); return; }
+  var btns = [$('ownGo'), $('surprise')]; btns.forEach(function(b){ b.disabled = true; });
+  var target = $('session').classList.contains('hidden') ? $('jobSetupMsg') : $('sessMsg');
+  think(target, 'Setting the scene…');
+  api({action:'job_start', level:S.level, category:cat, own:own, clarifyAnswer:own ? S.clarify : ''}).then(function(j){
+    btns.forEach(function(b){ b.disabled = false; }); target.innerHTML = '';
+    if (j.safety) { show('jobSetup'); $('jobSetupMsg').innerHTML = '<div class="safe"><b>This sounds like more than a practice moment.</b><p style="margin:6px 0 0">'+esc(j.safetyNote)+'</p></div>'; postHeight(); return; }
+    if (j.needClarify) { show('jobSetup'); $('clarifyQ').textContent = j.clarify; $('clarifyBox').classList.remove('hidden'); $('clarifyA').value=''; $('clarifyA').focus(); $('ownGo').textContent = 'Start the practice'; postHeight(); return; }
+    $('clarifyBox').classList.add('hidden'); $('ownGo').textContent = 'Practice my situation';
+    S.lastJob = j; beginJob(j, false);
+  }).catch(function(e){ btns.forEach(function(b){ b.disabled = false; }); errBox(target, apiErr(e), function(){ startJob(cat, own); }); });
+}
+function beginJob(j, replay){
+  var c = j.character;
+  resetSession('job', c, c.role);
+  S.sess.scene = {title:j.title, scene:j.scene, stakes:j.stakes, goal:j.goal, character:c}; S.sess.turn = 0;
+  $('sceneBox').innerHTML = '<div class="scene">'+(replay?'🔁 <b>Replay:</b> same situation. Try the coaches\' tips.<br>':'')+'<b>'+esc(j.title)+'</b><br>'+esc(j.scene)+'<br><b>What\'s at stake:</b> '+esc(j.stakes)+'<br><b>Your goal:</b> '+esc(j.goal)+'</div>';
+  addLine('q', c.name, j.opener); S.sess.history.push({who:'them', name:c.name, text:j.opener});
+  $('ansLabel').textContent = 'What you say'; $('qCount').textContent = 'Turn 1';
+  $('ansHint').textContent = 'Say it the way you really would. Tap Timeout if you want ideas first. Stop & Get Report any time.';
+  setBusy(false); postHeight();
+}
+function sendJob(){
+  var s = S.sess, a = $('ans').value.trim();
+  if (!a) { $('ans').focus(); return; }
+  stopMic();
+  addLine('u', 'You', a);
+  var hist = s.history.slice(); s.history.push({who:'user', text:a}); s.turn++;
+  $('ans').value = ''; $('toOut').innerHTML = '';
+  setBusy(true, s.person.name + ' is thinking…');
+  api({action:'job_turn', level:S.level, scene:s.scene, history:hist, reply:a, turn:s.turn}).then(function(j){
+    setBusy(false);
+    if (j.safety) { safetyCard(j.safetyNote); return; }
+    addLine('q', s.person.name, j.reacts); s.history.push({who:'them', name:s.person.name, text:j.reacts});
+    s.moods.push(j.mood); setMood(j.mood, j.moodWord); coachNotes(j);
+    $('qCount').textContent = 'Turn ' + (s.turn + 1);
+    if (j.resolved || s.turn >= 8) { finishSession(j.resolved ? 'Looks like the conversation reached a natural end. Ready for your report?' : 'That\'s a full conversation. Ready for your report?'); }
+  }).catch(function(e){ setBusy(false); s.history.pop(); s.turn--; $('ans').value = a; $('log').lastChild && $('log').removeChild($('log').lastChild); errBox($('sessMsg'), apiErr(e)); });
+}
+
+/* ---------- Shared: send, timeout, finish ---------- */
+$('sendBtn').onclick = function(){ if (S.busy || S.paused || !S.sess) return; if (S.sess.door === 'interview') sendInterview(); else sendJob(); };
+$('ans').addEventListener('keydown', function(e){ if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('sendBtn').click(); });
+$('toBtn').onclick = function(){
+  if (S.busy || S.paused || !S.sess) return;
+  var s = S.sess, body = {action:'timeout', level:S.level, door:s.door, history:s.history, draft:$('ans').value.trim()};
+  if (s.door === 'interview') { body.interviewer = s.person; body.role = s.role; body.question = s.questions[s.qi]; } else body.scene = s.scene;
+  $('toBtn').disabled = true; think($('toOut'), 'The coaches are huddling…');
+  api(body).then(function(j){
+    $('toBtn').disabled = false;
+    var h = '<div class="timeout"><div class="th"><h3>⏱ Timeout</h3><button class="cbtn" type="button" id="toClose">✕ Close</button></div><div class="cGrid" style="margin-top:8px">'+
+      j.tips.map(function(t,i){ var k = i?'marcus':'dana'; return '<div class="cItem"><span class="av">'+face(k)+'</span><div><div class="cnm" style="color:'+COACH[k].color+'">'+esc(t.name)+'</div><p>'+esc(t.tip)+'</p></div></div>'; }).join('')+'</div>';
+    if (j.star) h += '<div style="margin-top:10px"><b style="color:var(--teal)">STAR outline</b><div class="starBox"><b>S</b><span>'+esc(j.star.s)+'</span><b>T</b><span>'+esc(j.star.t)+'</span><b>A</b><span>'+esc(j.star.a)+'</span><b>R</b><span>'+esc(j.star.r)+'</span></div></div>';
+    if (j.approaches && j.approaches.length) h += '<div style="margin-top:10px"><b style="color:var(--teal)">Two ways to play it</b><ul style="margin:4px 0 0;padding-left:20px">'+j.approaches.map(function(a){ return '<li>'+esc(a)+'</li>'; }).join('')+'</ul></div>';
+    if (j.opener) h += '<div style="margin-top:10px"><b style="color:var(--teal)">A strong way to start:</b> "'+esc(j.opener)+'" <button class="linkBtn" type="button" id="useOpener">Use this to start my answer</button></div>';
+    h += '</div>';
+    $('toOut').innerHTML = h;
+    $('toClose').onclick = function(){ $('toOut').innerHTML=''; postHeight(); };
+    if ($('useOpener')) $('useOpener').onclick = function(){ $('ans').value = j.opener + ' '; $('ans').focus(); };
+    postHeight();
+  }).catch(function(e){ $('toBtn').disabled = false; errBox($('toOut'), apiErr(e)); });
+};
+function finishSession(msg, canContinue){
+  S.sess.done = true;
+  $('answerBox').classList.toggle('hidden', S.sess.door === 'interview');
+  $('endOut').innerHTML = '<div class="endBar"><p>✅ '+esc(msg)+'</p><div class="btnRow" style="margin:0"><button class="btn gold" type="button" id="getRep">📋 Get my report</button>'+(S.sess.door==='job'?'<button class="btn ghost sm" type="button" id="keepTalk" style="background:transparent;color:#fff;border-color:#fff">Keep talking</button>':'')+'</div></div>';
+  $('getRep').onclick = function(){ runReport(false); };
+  if ($('keepTalk')) $('keepTalk').onclick = function(){ $('endOut').innerHTML=''; S.sess.done=false; $('answerBox').classList.remove('hidden'); $('ans').focus(); postHeight(); };
+  postHeight(); scrollTo($('endOut'));
+}
+
+/* ---------- Report ---------- */
+function runReport(ended){
+  var s = S.sess; stopMic(); setPaused(false);
+  var body = {action:'report', level:S.level, door:s.door, history:s.history, moods:s.moods, ended:!!ended && !s.done};
+  if (s.door === 'interview') { body.interviewer = s.person; body.role = s.role; } else body.scene = s.scene;
+  $('endOut').innerHTML = ''; setBusy(true, 'The coaches are writing your report. This takes about 20 seconds…');
+  api(body).then(function(j){ setBusy(false); S.report = j; renderReport(j); })
+    .catch(function(e){ setBusy(false); errBox($('sessMsg'), apiErr(e), function(){ runReport(ended); }); });
+}
+function barColor(v){ return v>=8?'#1f9d55':v>=6?'#f2b33d':'#d1453b'; }
+function moodSvg(m){
+  if (!m.length) return '';
+  var pts = [S.sess.door==='interview'?60:45].concat(m), w = 600, h = 120, step = w/(pts.length-1||1);
+  var path = pts.map(function(v,i){ return (i?'L':'M')+(i*step).toFixed(1)+' '+(h-8-(v/100)*(h-16)).toFixed(1); }).join(' ');
+  return '<svg class="moodChart" viewBox="-10 0 '+(w+20)+' '+h+'" width="100%" role="img" aria-label="Mood over the conversation"><rect x="0" y="8" width="'+w+'" height="'+(h-16)+'" rx="8" fill="#f6fbfb"/><line x1="0" x2="'+w+'" y1="'+(h/2)+'" y2="'+(h/2)+'" stroke="#d7e6e8" stroke-dasharray="4 4"/><path d="'+path+'" fill="none" stroke="#0e4f5c" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>'+pts.map(function(v,i){ return '<circle cx="'+(i*step).toFixed(1)+'" cy="'+(h-8-(v/100)*(h-16)).toFixed(1)+'" r="5" fill="'+(v>=65?'#1f9d55':v>=40?'#f2b33d':'#d1453b')+'" stroke="#fff" stroke-width="2"/>'; }).join('')+'</svg>';
+}
+function ul(a){ return '<ul>'+a.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>'; }
+function renderReport(j){
+  var s = S.sess, iv = s.door === 'interview', keys = iv ? SCORE_IV : SCORE_JOB;
+  var avg = keys.reduce(function(t,k){ return t + j.scores[k[0]].score; }, 0) / keys.length;
+  var prev = S.prevScores;
+  var h = '<div class="topBar noPrint"><span class="tag">📋 '+(iv?'Interview':'On the Job')+' Report · '+lvlLabel()+'</span><div class="ctrls"><button class="cbtn" type="button" id="repClose">✕ Close</button><button class="cbtn" type="button" data-home>🏠 Back to Start</button></div></div>';
+  h += '<div id="repBody"><h2 style="margin-top:12px">'+(iv ? esc(s.role)+' interview with '+esc(s.person.name) : esc(s.scene.title))+'</h2>';
+  if (iv) h += '<div class="verdict"><div class="vt">'+esc(s.person.name)+'\'s verdict</div><h3>'+({'Next round':'✅ ','Maybe':'🤔 ','Pass':'❌ '}[j.verdict.call]||'')+esc(j.verdict.call)+'</h3><p>'+esc(j.verdict.why)+'</p>'+(j.verdict.quote?'<q>'+esc(j.verdict.quote)+'</q>':'')+'</div>';
+  else h += '<div class="verdict"><div class="vt">How '+esc(s.person.name)+' walks away</div><h3>'+({"We're good":'✅ ','Getting there':'🙂 ','Still tense':'😬 ','It got worse':'❌ '}[j.outcome.call]||'')+esc(j.outcome.call)+'</h3><p>'+esc(j.outcome.why)+'</p>'+(j.outcome.quote?'<q>'+esc(j.outcome.quote)+'</q>':'')+'</div>';
+  h += '<div class="secLabel">📊 Scorecard</div><div class="overall"><span class="big">'+avg.toFixed(1)+'</span><span>overall out of 10'+(prev?' · last time '+prev.avg.toFixed(1)+' '+(avg>prev.avg?'⬆️':avg<prev.avg?'⬇️':'➡️'):'')+'</span></div><div class="scores">'+
+    keys.map(function(k){ var x = j.scores[k[0]], p = prev && prev.scores[k[0]]; return '<div class="sc"><div class="sl">'+k[1]+'</div><div class="sv">'+x.score+'<small>/10</small></div><div class="bar"><i style="width:'+(x.score*10)+'%;background:'+barColor(x.score)+'"></i></div>'+(p?'<div class="prev">Last time: '+p.score+'</div>':'')+'<p>'+esc(x.note)+'</p></div>'; }).join('')+'</div>';
+  h += '<div class="secLabel">📈 The Mood Meter, start to finish</div>'+moodSvg(s.moods);
+  if (iv) {
+    h += '<div class="cols"><div class="box"><h3>💪 Strengths</h3>'+ul(j.strengths)+'</div><div class="box"><h3>🚩 Red flags (and the fix)</h3>'+ul(j.redFlags)+'</div></div>';
+    if (j.peeve.was) h += '<div class="box" style="margin-top:14px"><h3>🤫 The secret pet peeve</h3><p style="margin:0"><b>'+esc(s.person.name)+' can\'t stand:</b> '+esc(j.peeve.was)+'. '+(j.peeve.tripped?'<span class="minus">You tripped it.</span> ':'<span class="plus">You stayed clear.</span> ')+esc(j.peeve.note)+'</p></div>';
+    var sr = j.starRewrite;
+    if (sr.together) h += '<div class="box" style="margin-top:14px"><h3>⭐ STAR rewrite</h3><p style="margin:0 0 6px"><b>The question:</b> '+esc(sr.question)+'</p><p style="margin:0 0 6px"><b>What you said:</b> '+esc(sr.yours)+'</p><div class="starBox"><b>S</b><span>'+esc(sr.s)+'</span><b>T</b><span>'+esc(sr.t)+'</span><b>A</b><span>'+esc(sr.a)+'</span><b>R</b><span>'+esc(sr.r)+'</span></div><p style="margin:10px 0 0"><b>All together:</b> '+esc(sr.together)+'</p></div>';
+    h += '<div class="cols"><div class="box"><h3>🗝️ Words to use next time</h3>'+ul(j.wordsToUse)+'</div><div class="box"><h3>🙅 Words to avoid</h3>'+ul(j.wordsToAvoid)+'</div></div>';
+    h += '<div class="box" style="margin-top:14px"><h3>🏋️ Practice next</h3>'+ul(j.practice)+'</div>';
+    if (j.thankYou.body) h += '<div class="box" style="margin-top:14px"><div class="topBar"><h3>💌 Your thank-you email</h3><button class="cbtn noPrint" type="button" data-copy="tyTxt">📋 Copy</button></div><div class="copyArea" id="tyTxt">Subject: '+esc(j.thankYou.subject)+'\n\n'+esc(j.thankYou.body)+'</div></div>';
+  } else {
+    h += '<div class="cols"><div class="box"><h3>💪 What worked</h3>'+ul(j.worked)+'</div><div class="box"><h3>🧱 What made it harder</h3>'+ul(j.harder)+'</div></div>';
+    if (j.keyMoment.better) h += '<div class="box" style="margin-top:14px"><h3>🎯 The key moment</h3><p style="margin:0 0 6px"><b>You said:</b> "'+esc(j.keyMoment.yours)+'"</p><p style="margin:0 0 6px"><b>Try instead:</b> "'+esc(j.keyMoment.better)+'"</p><p style="margin:0"><b>Why:</b> '+esc(j.keyMoment.why)+'</p></div>';
+    h += '<div class="box" style="margin-top:14px"><h3>🗝️ Phrases for the real conversation</h3>'+ul(j.phrases)+'</div>';
+    h += '<div class="box" style="margin-top:14px"><h3>🗓️ Your real-life next step</h3><p style="margin:0 0 6px"><b>Before:</b> '+esc(j.nextStep.before)+'</p><p style="margin:0 0 6px"><b>During:</b> '+esc(j.nextStep.during)+'</p><p style="margin:0"><b>After:</b> '+esc(j.nextStep.after)+'</p></div>';
+  }
+  h += '<div class="secLabel">🧑‍🏫 The coaches\' final take</div><div class="cGrid" style="margin-top:8px">'+j.coaches.map(function(c,i){ var k=i?'marcus':'dana'; return '<div class="cItem"><span class="av" style="width:52px;height:52px">'+face(k)+'</span><div><div class="cnm" style="color:'+COACH[k].color+'">'+esc(c.name)+'</div><p>'+esc(c.take)+'</p></div></div>'; }).join('')+'</div>';
+  h += '<div class="disc">Practice and coaching created by AI for learning. Not legal, HR or career-placement advice.</div></div>';
+  // Actions
+  h += '<div class="noPrint"><div class="btnRow"><button class="btn gold" type="button" id="replayBtn">🔁 Replay It: same '+(iv?'interviewer':'situation')+'</button><button class="btn" type="button" id="newBtn">✨ New '+(iv?'interviewer':'situation')+'</button><button class="btn ghost" type="button" id="printBtn">⬇ Download / Print</button><button class="btn ghost" type="button" id="copyRep">📋 Copy report</button></div>'+
+    '<div class="box" style="margin-top:14px"><h3>🤖 Get another look from another AI</h3><p class="ex" style="margin:0 0 6px">Tap one: we copy your full report, then open that AI in a new tab. Paste it in and ask for a second opinion.</p><div class="share"><button class="btn sm ghost" type="button" data-ai="https://chatgpt.com/">ChatGPT</button><button class="btn sm ghost" type="button" data-ai="https://claude.ai/new">Claude</button><button class="btn sm ghost" type="button" data-ai="https://gemini.google.com/app">Gemini</button></div><div id="aiMsg"></div></div>'+
+    '<div class="box" style="margin-top:14px"><h3>💬 Ask the coaches</h3><p class="ex" style="margin:0 0 6px">Questions about your report? For example: How do I explain a gap in my resume? What should I say instead of "I\'m a perfectionist"?</p><textarea id="askIn" maxlength="1200" style="min-height:80px"></textarea><div class="btnRow"><button class="btn sm" type="button" id="askBtn">Ask</button></div><div class="thread" id="thread"></div></div></div>';
+  $('repPanel').innerHTML = h;
+  show('report');
+  $('repClose').onclick = function(){ show('session'); };
+  $('printBtn').onclick = function(){ window.print(); };
+  $('copyRep').onclick = function(){ copyText(reportText(), $('copyRep')); };
+  $('replayBtn').onclick = function(){ S.prevScores = {avg:avg, scores:j.scores}; if (iv) startInterview(true); else startJob(S.category, S.own, true); };
+  $('newBtn').onclick = function(){ S.prevScores = null; if (iv) startInterview(); else startJob(S.category || JOBCATS[Math.floor(Math.random()*6)][0], S.category ? '' : S.own); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ai]'), function(b){
+    b.onclick = function(){
+      var txt = 'Here is my practice report from Job Coach (Learn...Wow!). Please review it, tell me what you agree and disagree with, and give me 3 things to practice next.\n\n' + reportText();
+      copyText(txt, null, function(ok){ $('aiMsg').innerHTML = '<p class="ex" style="margin-top:8px">'+(ok?'✅ Report copied. Paste it into the new tab (Ctrl+V or long-press, Paste).':'Copy didn\'t work in this browser. Use "Copy report" or select the report text.')+'</p>'; postHeight(); });
+      window.open(b.getAttribute('data-ai'), '_blank', 'noopener');
+    };
+  });
+  $('askBtn').onclick = askCoaches;
+  postHeight();
+}
+function reportText(){
+  var s = S.sess, j = S.report, iv = s.door==='interview', keys = iv ? SCORE_IV : SCORE_JOB, L = [];
+  L.push('JOB COACH REPORT (' + (iv ? 'Interview' : 'On the Job') + ', ' + lvlLabel() + ')');
+  if (iv) { L.push('Role: ' + s.role + ' | Interviewer: ' + s.person.name + ', ' + s.person.title + ' at ' + s.person.company); L.push('Verdict: ' + j.verdict.call + '. ' + j.verdict.why); }
+  else { L.push('Situation: ' + s.scene.title + ' | Other person: ' + s.person.name + ', ' + s.person.role); L.push('Outcome: ' + j.outcome.call + '. ' + j.outcome.why); }
+  L.push('', 'SCORECARD'); keys.forEach(function(k){ var x = j.scores[k[0]]; L.push(k[1] + ': ' + x.score + '/10. ' + x.note); });
+  var add = function(t, a){ if (a && a.length) { L.push('', t); a.forEach(function(x){ L.push('- ' + x); }); } };
+  if (iv) {
+    add('STRENGTHS', j.strengths); add('RED FLAGS', j.redFlags);
+    if (j.peeve.was) L.push('', 'PET PEEVE: ' + j.peeve.was + (j.peeve.tripped ? ' (tripped). ' : ' (avoided). ') + j.peeve.note);
+    if (j.starRewrite.together) L.push('', 'STAR REWRITE for "' + j.starRewrite.question + '": ' + j.starRewrite.together);
+    add('WORDS TO USE', j.wordsToUse); add('WORDS TO AVOID', j.wordsToAvoid); add('PRACTICE NEXT', j.practice);
+    if (j.thankYou.body) L.push('', 'THANK-YOU EMAIL', 'Subject: ' + j.thankYou.subject, j.thankYou.body);
+  } else {
+    add('WHAT WORKED', j.worked); add('WHAT MADE IT HARDER', j.harder);
+    if (j.keyMoment.better) L.push('', 'KEY MOMENT: You said "' + j.keyMoment.yours + '". Try: "' + j.keyMoment.better + '". ' + j.keyMoment.why);
+    add('PHRASES', j.phrases);
+    L.push('', 'NEXT STEP', 'Before: ' + j.nextStep.before, 'During: ' + j.nextStep.during, 'After: ' + j.nextStep.after);
+  }
+  L.push('', 'COACHES'); j.coaches.forEach(function(c){ L.push(c.name + ': ' + c.take); });
+  L.push('', 'TRANSCRIPT'); s.history.forEach(function(h){ L.push((h.who==='user'?'Me':h.name) + ': ' + h.text); });
+  return L.join('\n');
+}
+function askCoaches(){
+  var q = $('askIn').value.trim(); if (!q) { $('askIn').focus(); return; }
+  S.thread.push({who:'user', text:q}); $('askIn').value = '';
+  paintThread(true);
+  api({action:'ask', door:S.sess.door, summary:reportText().slice(0, 2500), thread:S.thread.slice(0, -1), question:q}).then(function(j){
+    S.thread.push({who:'coach', text: j.clarify ? (j.answer ? j.answer + '\n\n' : '') + '❓ ' + j.clarify : j.answer, clar: !!j.clarify});
+    paintThread(false);
+  }).catch(function(e){ S.thread.pop(); paintThread(false); errBox($('thread'), apiErr(e)); });
+}
+function paintThread(wait){
+  $('thread').innerHTML = S.thread.map(function(t){ return '<div class="msg '+(t.who==='user'?'u':t.clar?'c':'a')+'">'+esc(t.text)+'</div>'; }).join('') + (wait ? '<div class="thinking"><span class="spin"></span>The coaches are thinking…</div>' : '');
+  postHeight();
+}
+
+/* ---------- Copy helper ---------- */
+function copyText(t, btn, cb){
+  var done = function(ok){ if (btn) { var o = btn.textContent; btn.textContent = ok ? '✅ Copied' : 'Select and copy'; setTimeout(function(){ btn.textContent = o; }, 1800); } if (cb) cb(ok); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ done(true); }, function(){ done(fallback(t)); });
+  else done(fallback(t));
+}
+function fallback(t){ try { var a = document.createElement('textarea'); a.value = t; a.style.position='fixed'; a.style.opacity='0'; document.body.appendChild(a); a.select(); var ok = document.execCommand('copy'); a.remove(); return ok; } catch(e){ return false; } }
+
+/* ---------- Mic (speech to text, where the browser supports it) ---------- */
+var Rec = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null;
+if (Rec) $('micBtn').classList.remove('hidden');
+function stopMic(){ if (rec) { try { rec.stop(); } catch(e){} rec = null; } $('micBtn').classList.remove('on'); $('micBtn').textContent = '🎤 Speak'; }
+$('micBtn').onclick = function(){
+  if (rec) { stopMic(); return; }
+  try {
+    rec = new Rec(); rec.lang = 'en-US'; rec.interimResults = true; rec.continuous = true;
+    var before = $('ans').value.trim();
+    rec.onresult = function(ev){ var t = ''; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript; $('ans').value = (before ? before + ' ' : '') + t; };
+    rec.onerror = function(){ stopMic(); };
+    rec.onend = function(){ stopMic(); };
+    rec.start(); $('micBtn').classList.add('on'); $('micBtn').textContent = '⏹ Stop mic';
+  } catch(e){ stopMic(); }
+};
+
+/* ---------- Auto-height for website embeds ---------- */
+/* Measures the tool's own content, never the frame, so the page can't keep growing itself */
+var lastH = 0, lastW = window.innerWidth;
+function contentH(){ var b = document.body, cs = getComputedStyle(b); return Math.ceil(b.getBoundingClientRect().height + parseFloat(cs.marginTop||0) + parseFloat(cs.marginBottom||0)); }
+function postHeight(){ setTimeout(function(){ var h = contentH(); if (Math.abs(h - lastH) > 4) { lastH = h; try { parent.postMessage({type:'job-coach-height', height:h}, '*'); } catch(e){} } }, 60); }
+window.addEventListener('resize', function(){ if (window.innerWidth !== lastW) { lastW = window.innerWidth; postHeight(); } });
+window.addEventListener('load', postHeight);
+
+renderBanner(); renderHome(); postHeight();
+})();
+</script>
+</body>
+</html>
