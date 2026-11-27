@@ -4,7 +4,8 @@
 //                 with a random interviewer, Mood Meter, Timeout, STAR coaching, Scorecard and report.
 //   On the Job  — role-play a workplace conversation (6 categories, your own situation, or Surprise me).
 //
-// Actions: prep, interview_start, interview_turn, job_start, job_turn, timeout, report, ask
+// Actions: prep, tailor (custom resume + cover letter as Word files), interview_start, interview_turn, job_start, job_turn,
+//          timeout, sessq (ask the coaches your own question mid-session), report, ask
 // Vercel settings: ANTHROPIC_API_KEY (required). Optional: ANTHROPIC_MODEL, FAST_MODEL, ALLOWED_ORIGINS, DAILY_LIVE_LIMIT.
 
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
@@ -47,6 +48,7 @@ STYLE: plain, human, encouraging, specific. No markdown, no asterisks. Never cal
 OUTPUT: always answer by calling the give_answer tool with exactly the JSON shape the user message describes.`;
 
 const LEVELS = { easy: "easy", medium: "medium", tough: "tough" };
+const qn = b => ({ quick: 6, full: 14 }[b.length] || 10);
 const lvl = b => LEVELS[b.level] || "medium";
 const INDUSTRIES = ["Tech", "Healthcare", "Retail", "Finance", "Education", "Hospitality", "Trades", "Office & Admin"];
 const JOBCATS = {
@@ -69,9 +71,9 @@ function prompt(action, b) {
   if (action === "prep") {
     return `ACTION: Interview prep. Compare this job description to this resume.
 JOB DESCRIPTION:
-"""${clip(b.jd, 6000)}"""
+"""${clip(b.jd, 8000)}"""
 RESUME:
-"""${clip(b.resume, 6000)}"""
+"""${clip(b.resume, 8000)}"""
 If the job description is missing or not a real job, set "ok": false and give a kind "message". Otherwise: give a match score from 0 to 100 (be honest, most real matches land between 45 and 85), the job title and a short company type (no real names needed), the strongest matches, the gaps, 4 to 6 specific resume updates (what to change and the better wording, based only on real experience in the resume: never invent experience), and a custom cover note of about 170 to 220 words in a warm, confident, human voice (no "I am writing to express my interest"). Also list 6 questions this interviewer is likely to ask.
 Call give_answer with: {"ok":true,"role":"job title","companyType":"e.g. mid-size healthcare network","score":0,"summary":"two or three sentences on the fit","strengths":["4 to 6 specific matches"],"gaps":["3 to 5 specific gaps, each with how to address it in the interview"],"tweaks":[{"change":"what to update","better":"suggested new wording"}],"coverNote":"the cover note, paragraphs separated by blank lines","likely":["6 likely questions"]}`;
   }
@@ -82,7 +84,7 @@ Call give_answer with: {"ok":true,"role":"job title","companyType":"e.g. mid-siz
     return `ACTION: Start a mock job interview. Level: ${L}.
 ${ctx}
 Invent the interviewer: a made-up first and last name, a job title, a fictional company name, an interview style (warm and chatty, blunt and rushed, numbers person, quiet with long pauses, friendly but probing, very formal, and so on), and ONE pet peeve (for example vague answers, bad-mouthing past employers, not knowing the company, long rambling answers, no questions at the end). The pet peeve stays secret until the report. Pick a gender and a face emoji that fits.
-Write exactly 6 interview questions for this role and level: a warm opener, a mix of behavioral ("Tell me about a time..."), situational and role-specific questions, ${L === "easy" ? "no curveballs" : L === "tough" ? "two tough curveballs (for example a weakness, a gap, why you left, a pointed challenge to their background)" : "one curveball"}, and the LAST question is always the closing: "Do you have any questions for me?" in the interviewer's own words.
+Write exactly ${qn(b)} interview questions for this role and level: a warm opener, a mix of behavioral ("Tell me about a time..."), situational and role-specific questions, ${L === "easy" ? "no curveballs" : L === "tough" ? "two tough curveballs (for example a weakness, a gap, why you left, a pointed challenge to their background)" : "one curveball"}, and the LAST question is always the closing: "Do you have any questions for me?" in the interviewer's own words. Do not repeat topics; spread the questions across background, skills for this role, teamwork, problem solving, motivation and fit.
 Call give_answer with: {"interviewer":{"name":"","title":"","company":"","style":"short phrase","peeve":"the secret pet peeve","gender":"female or male","emoji":"one face emoji","color":"a calm hex color like #2f6f8f"},"role":"job title","greeting":"what the interviewer says to open (1 to 2 sentences, in character)","questions":[{"q":"question in the interviewer's voice","type":"opener|behavioral|situational|role|curveball|closing"}]}`;
   }
   if (action === "interview_turn") {
@@ -96,12 +98,13 @@ Conversation so far:
 ${transcript(b.history, 16)}
 Current question (${clip(q.type, 20) || "general"}): "${clip(q.q, 400)}"
 User's answer: "${clip(b.answer, 3000)}"
-1) React in character in 1 to 2 sentences (no new question yet). ${last ? "This was the closing question: if the user asked a question, answer it briefly in character, then wrap up the interview warmly or coolly depending on how it went." : ""}
+1) React in character in 1 to 2 sentences (no new question yet). ${last ? "This was the closing question: if the user asked a question, answer it in character (if they asked nothing, react to that honestly)." : ""}
 2) ${!last && L !== "easy" && b.probesLeft > 0 ? "If the answer was vague, dodged the question or made a claim worth testing, you MAY add one short follow-up probe question in \"probe\"; otherwise leave it empty." : "Leave \"probe\" empty."}
 3) Mood Meter: how interested the interviewer is now, 0 to 100 (start was 60), plus one word.
 4) Both coaches give a plus and a minus about this answer.
 5) STAR: if this was a behavioral question (or the user told a story), mark which STAR parts were there and give one short tip; otherwise "applies": false.
-Call give_answer with: {"reacts":"","probe":"","mood":0,"moodWord":"",${COACHES_SHAPE},"star":{"applies":true,"s":true,"t":true,"a":true,"r":false,"tip":""},"safety":false,"safetyNote":""}`;
+${last ? "6) WRAP-UP: the interviewer closes the interview in character in \"wrap\" (3 to 4 sentences): thank them for coming in, explain the next steps and timing (for example \"We're finishing interviews this week and we'll be in touch by Friday\"), and add one honest final comment (a parting compliment, or a last concern), warm or cool depending on how the whole interview went." : ""}
+Call give_answer with: {"reacts":"","probe":"","mood":0,"moodWord":"",${COACHES_SHAPE},"star":{"applies":true,"s":true,"t":true,"a":true,"r":false,"tip":""},${last ? '"wrap":"",' : ""}"safety":false,"safetyNote":""}`;
   }
   if (action === "job_start") {
     const own = clip(b.own, 800);
@@ -175,6 +178,27 @@ Write a detailed, double-length report that really helps. Be honest and specific
 - Each coach's final take, 2 to 3 sentences.
 Call give_answer with: {"outcome":{"call":"We're good|Getting there|Still tense|It got worse","why":"2 to 3 sentences","quote":""},"scores":{"tone":{"score":0,"note":""},"clarity":{"score":0,"note":""},"listening":{"score":0,"note":""},"solving":{"score":0,"note":""},"ground":{"score":0,"note":""},"goal":{"score":0,"note":""}},"worked":[""],"harder":[""],"keyMoment":{"yours":"","better":"","why":""},"phrases":[""],"nextStep":{"before":"","during":"","after":""},"coaches":[{"name":"Coach Dana","take":""},{"name":"Coach Marcus","take":""}]}`;
   }
+  if (action === "sessq") {
+    const door = b.door === "job" ? "job" : "interview";
+    return `ACTION: Mid-session question. The user paused ${door === "interview" ? "a mock interview" : "an On the Job role play"} to ask the coaches their own question. Level: ${L}.
+${door === "interview" ? `Interviewer: ${clip(b.interviewer && b.interviewer.name, 40)} (${clip(b.interviewer && b.interviewer.style, 80)}). Role: ${clip(b.role, 80)}. Current question: "${clip(b.question && b.question.q, 400)}"` : `Scene: ${clip(b.scene && b.scene.title, 80)}. ${clip(b.scene && b.scene.scene, 500)} Goal: ${clip(b.scene && b.scene.goal, 200)}.`}
+Conversation so far:
+${transcript(b.history, 12)}
+The user's question to the coaches: "${clip(b.question_text, 1200)}"
+Answer as the two coaches, practical and specific to this moment, each in 1 to 3 sentences (Dana for the hiring-manager view, Marcus for communication). If you need one detail to answer well, ask ONE short clarifying question in "clarify". Same safety rules apply.
+Call give_answer with: {"dana":"","marcus":"","clarify":""}`;
+  }
+  if (action === "tailor") {
+    return `ACTION: Build a custom resume and cover letter for this real job.
+JOB DESCRIPTION:
+"""${clip(b.jd, 8000)}"""
+THE USER'S RESUME:
+"""${clip(b.resume, 8000)}"""
+${b.prep && typeof b.prep === "object" ? `Fit notes: ${clip(b.prep.summary, 500)} Gaps: ${arr(b.prep.gaps).slice(0, 5).map(x => clip(x, 160)).join(" | ")}` : ""}
+STRICT RULE: use ONLY real experience, jobs, titles, dates, schools, skills and results from the user's resume. Never invent anything. You may reorder, regroup, reword for impact, mirror the job description's keywords where they truly apply, put the most relevant skills first, and drop what isn't relevant. Keep the user's name and contact line exactly as written in the resume (if none, leave them empty). Keep bullets short and strong, starting with action verbs, with numbers only where the resume has them.
+Also write the cover letter (about 220 to 300 words, warm, confident, human, specific to this job, no "I am writing to express my interest"), in 3 or 4 paragraphs, using only real experience.
+Call give_answer with: {"resume":{"name":"","contact":"one line: email | phone | city | LinkedIn, exactly from the resume","headline":"a short professional headline for this job","summary":"3 to 4 sentences","skills":["8 to 14 skills, most relevant first"],"experience":[{"title":"","company":"","location":"","dates":"","bullets":["3 to 6 bullets"]}],"education":[{"degree":"","school":"","dates":""}],"extras":[{"heading":"Certifications, Volunteer or similar, only if in the resume","items":[""]}]},"cover":{"greeting":"Dear Hiring Team,","paragraphs":["",""],"closing":"Sincerely,"},"jobTitle":"the job title from the posting","company":"the company name from the posting, or empty"}`;
+  }
   if (action === "ask") {
     const qa = arr(b.thread).slice(-8).map(t => `${t && t.who === "user" ? "User" : "Coaches"}: ${clip(t && t.text, 800)}`).join("\n");
     return `ACTION: Follow-up questions after the session. The user is asking the coaches about their ${b.door === "job" ? "On the Job conversation" : "interview"} and report.
@@ -190,9 +214,10 @@ Call give_answer with: {"answer":"","clarify":""}`;
 
 // action: [model, max tokens, counts against the daily start limit]
 const ACTIONS = {
-  prep: [MODEL, 7000, true], interview_start: [MODEL, 4000, true], job_start: [MODEL, 3000, true],
+  prep: [MODEL, 7000, true], interview_start: [MODEL, 6000, true], job_start: [MODEL, 3000, true],
   interview_turn: [FAST_MODEL, 1800, false], job_turn: [FAST_MODEL, 1500, false],
-  timeout: [FAST_MODEL, 1400, false], report: [MODEL, 9000, false], ask: [FAST_MODEL, 1500, false]
+  timeout: [FAST_MODEL, 1400, false], report: [MODEL, 9000, false], ask: [FAST_MODEL, 1500, false],
+  sessq: [FAST_MODEL, 1200, false], tailor: [MODEL, 8000, true]
 };
 
 module.exports = async (req, res) => {
@@ -214,11 +239,13 @@ module.exports = async (req, res) => {
   if (action === "interview_turn" && !clip(b.answer, 3000)) return res.status(400).json({ error: "Type your answer first." });
   if (action === "job_turn" && !clip(b.reply, 2000)) return res.status(400).json({ error: "Type what you would say first." });
   if (action === "ask" && !clip(b.question, 1200)) return res.status(400).json({ error: "Type your question first." });
+  if (action === "sessq" && !clip(b.question_text, 1200)) return res.status(400).json({ error: "Type your question first." });
+  if (action === "tailor" && (clip(b.jd, 8000).length < 40 || clip(b.resume, 8000).length < 40)) return res.status(400).json({ error: "Attach your resume and the job description first." });
 
   try {
     const data = await anthropic(prompt(action, b), model, max);
     const j = answerOf(data) || {};
-    const out = clean(action, j, b);
+    const out = action === "tailor" ? await tailorDocs(j) : clean(action, j, b);
     if (!out) return res.status(200).json(Object.assign({ ok: false, message: "The coaches lost their notes for a second. Tap Try Again." }, b.debug ? { debug: why(data) } : {}));
     return res.status(200).json(out);
   } catch (e) {
@@ -263,15 +290,15 @@ function clean(action, j, b) {
     return out.summary && out.coverNote ? out : null;
   }
   if (action === "interview_start") {
-    const qs = arr(j.questions).slice(0, 7).map(q => ({ q: clip(q && q.q, 400), type: ["opener", "behavioral", "situational", "role", "curveball", "closing"].includes(q && q.type) ? q.type : "role" })).filter(q => q.q);
+    const qs = arr(j.questions).slice(0, 15).map(q => ({ q: clip(q && q.q, 400), type: ["opener", "behavioral", "situational", "role", "curveball", "closing"].includes(q && q.type) ? q.type : "role" })).filter(q => q.q);
     if (qs.length < 4) return null;
     qs[qs.length - 1].type = "closing";
-    return { ok: true, interviewer: person(j.interviewer), role: clip(j.role, 80) || clip(b.role, 80) || "the role", greeting: clip(j.greeting, 400), questions: qs.slice(0, 6) };
+    return { ok: true, interviewer: person(j.interviewer), role: clip(j.role, 80) || clip(b.role, 80) || "the role", greeting: clip(j.greeting, 400), questions: qs.slice(0, 14) };
   }
   if (action === "interview_turn") {
     const st = j.star && typeof j.star === "object" ? j.star : {};
     const out = Object.assign({ ok: true, reacts: clip(j.reacts, 700), probe: clip(j.probe, 400), mood: num(j.mood, 0, 100, 60), moodWord: clip(j.moodWord, 24), coaches: coaches(j), debate: debate(j),
-      star: st.applies === true ? { applies: true, s: !!st.s, t: !!st.t, a: !!st.a, r: !!st.r, tip: clip(st.tip, 300) } : { applies: false } }, safety(j));
+      star: st.applies === true ? { applies: true, s: !!st.s, t: !!st.t, a: !!st.a, r: !!st.r, tip: clip(st.tip, 300) } : { applies: false }, wrap: clip(j.wrap, 900) }, safety(j));
     return out.reacts || out.safety ? out : null;
   }
   if (action === "job_start") {
@@ -312,6 +339,10 @@ function clean(action, j, b) {
       wordsToUse: list(j.wordsToUse, 6, 120), wordsToAvoid: list(j.wordsToAvoid, 4, 120), practice: list(j.practice, 3, 260),
       thankYou: { subject: clip(ty.subject, 140), body: clip(ty.body, 1400) }, coaches: finalC };
     return out.verdict.why ? out : null;
+  }
+  if (action === "sessq") {
+    const out = { ok: true, dana: clip(j.dana, 700), marcus: clip(j.marcus, 700), clarify: clip(j.clarify, 300) };
+    return out.dana || out.marcus || out.clarify ? out : null;
   }
   if (action === "ask") {
     const out = { ok: true, answer: clip(j.answer, 2400), clarify: clip(j.clarify, 300) };
@@ -370,4 +401,52 @@ function unwrap(v, depth) {
 function why(data) {
   const t = textOf(data), tool = (data.content || []).find(c => c.type === "tool_use");
   return { stop: data.stop_reason, usage: data.usage, tool: tool ? JSON.stringify(tool.input).slice(0, 4000) : null, text: t.slice(0, 500) };
+}
+
+// ---- custom resume + cover letter as Word (.docx) files
+async function tailorDocs(j) {
+  const { Document, Packer, Paragraph, TextRun, AlignmentType, BorderStyle, TabStopType } = require("docx");
+  const r = j.resume || {}, c = j.cover || {};
+  const exp = arr(r.experience).slice(0, 10).map(e => ({ title: clip(e && e.title, 100), company: clip(e && e.company, 100), location: clip(e && e.location, 80), dates: clip(e && e.dates, 60), bullets: list(e && e.bullets, 8, 320) })).filter(e => e.title || e.company);
+  if (!exp.length || !arr(c.paragraphs).length) return null;
+  const name = clip(r.name, 80), contact = clip(r.contact, 200);
+  const FONT = "Calibri", ACC = "0E4F5C";
+  const run = (t, o) => new TextRun(Object.assign({ text: t, font: FONT, size: 22 }, o || {}));
+  const head = t => new Paragraph({ spacing: { before: 220, after: 80 }, border: { bottom: { color: ACC, space: 2, style: BorderStyle.SINGLE, size: 8 } }, children: [run(t.toUpperCase(), { bold: true, color: ACC, size: 22 })] });
+  const para = (t, o) => new Paragraph(Object.assign({ spacing: { after: 80 }, children: [run(t)] }, o || {}));
+  const kids = [];
+  if (name) kids.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 40 }, children: [run(name, { bold: true, size: 36, color: ACC })] }));
+  if (contact) kids.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 60 }, children: [run(contact, { size: 20 })] }));
+  if (clip(r.headline, 160)) kids.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 }, children: [run(clip(r.headline, 160), { italics: true })] }));
+  if (clip(r.summary, 900)) { kids.push(head("Summary")); kids.push(para(clip(r.summary, 900))); }
+  const skills = list(r.skills, 16, 60);
+  if (skills.length) { kids.push(head("Skills")); kids.push(para(skills.join("  •  "))); }
+  kids.push(head("Experience"));
+  exp.forEach(e => {
+    kids.push(new Paragraph({ spacing: { before: 120, after: 20 }, tabStops: [{ type: TabStopType.RIGHT, position: 9600 }], children: [run(e.title, { bold: true }), run(e.company ? "  |  " + e.company : ""), run(e.dates ? "\t" + e.dates : "", { italics: true })] }));
+    if (e.location) kids.push(new Paragraph({ spacing: { after: 40 }, children: [run(e.location, { italics: true, size: 20, color: "555555" })] }));
+    e.bullets.forEach(bl => kids.push(new Paragraph({ bullet: { level: 0 }, spacing: { after: 30 }, children: [run(bl)] })));
+  });
+  const edu = arr(r.education).slice(0, 6).map(e => ({ degree: clip(e && e.degree, 140), school: clip(e && e.school, 140), dates: clip(e && e.dates, 60) })).filter(e => e.degree || e.school);
+  if (edu.length) { kids.push(head("Education")); edu.forEach(e => kids.push(new Paragraph({ spacing: { after: 40 }, tabStops: [{ type: TabStopType.RIGHT, position: 9600 }], children: [run(e.degree, { bold: true }), run(e.school ? "  |  " + e.school : ""), run(e.dates ? "\t" + e.dates : "", { italics: true })] }))); }
+  arr(r.extras).slice(0, 4).forEach(x => { const items = list(x && x.items, 10, 200); if (clip(x && x.heading, 60) && items.length) { kids.push(head(clip(x.heading, 60))); items.forEach(it => kids.push(new Paragraph({ bullet: { level: 0 }, spacing: { after: 30 }, children: [run(it)] }))); } });
+  const page = { page: { margin: { top: 900, bottom: 900, left: 1080, right: 1080 } } };
+  const resumeDoc = new Document({ creator: "Job Coach (Learn...Wow!)", title: (name || "Resume") + " - Resume", sections: [{ properties: page, children: kids }] });
+  const today = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  const ck = [];
+  if (name) ck.push(new Paragraph({ spacing: { after: 20 }, children: [run(name, { bold: true, size: 28, color: ACC })] }));
+  if (contact) ck.push(new Paragraph({ spacing: { after: 240 }, children: [run(contact, { size: 20 })] }));
+  ck.push(para(today, { spacing: { after: 240 } }));
+  ck.push(para(clip(c.greeting, 80) || "Dear Hiring Team,", { spacing: { after: 160 } }));
+  list(c.paragraphs, 6, 1400).forEach(t => ck.push(para(t, { spacing: { after: 160 } })));
+  ck.push(para(clip(c.closing, 40) || "Sincerely,", { spacing: { before: 120, after: 360 } }));
+  if (name) ck.push(para(name));
+  const coverDoc = new Document({ creator: "Job Coach (Learn...Wow!)", title: (name || "Cover Letter") + " - Cover Letter", sections: [{ properties: { page: { margin: { top: 1200, bottom: 1200, left: 1300, right: 1300 } } }, children: ck }] });
+  const safe = t => (t || "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 40);
+  const base = safe(name) || "My";
+  const job = safe(clip(j.jobTitle, 60));
+  return { ok: true,
+    resumeFile: { name: `${base}-Resume${job ? "-" + job : ""}.docx`, data: await Packer.toBase64String(resumeDoc) },
+    coverFile: { name: `${base}-Cover-Letter${job ? "-" + job : ""}.docx`, data: await Packer.toBase64String(coverDoc) },
+    preview: { headline: clip(r.headline, 160), summary: clip(r.summary, 900), skills: skills.slice(0, 10), jobs: exp.length } };
 }
