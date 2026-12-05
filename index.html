@@ -34,7 +34,7 @@
     var title = reason === "budget" ? "You've reached this month's limit" : reason === "preview" ? "This is a members feature" : "You've used your tries";
     var text = reason === "budget"
       ? "Your membership has hit its monthly usage limit. It resets at the start of next month. Questions? Contact us at nusparklearnwow.com/support."
-      : "Join LearnWow to unlock all 40+ experiences. 7-day trial, then $29.99/month. Cancel anytime.";
+      : "Join LearnWow to unlock all 50+ experiences. 7-day trial, then $29.99/month. Cancel anytime.";
     var box = document.createElement("div");
     box.setAttribute("style", "position:fixed;inset:0;z-index:2147483647;background:rgba(10,25,60,.72);display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif");
     var btn = "display:inline-block;margin:6px;padding:14px 28px;border-radius:40px;font-weight:800;font-size:17px;text-decoration:none;";
@@ -67,7 +67,7 @@
       nudged = true;
       var n = document.createElement("div");
       n.setAttribute("style", "position:fixed;left:12px;bottom:58px;z-index:2147483646;max-width:300px;background:#fff;color:#123166;border-radius:14px;padding:12px 14px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.3);border-top:4px solid #F2B33D");
-      n.innerHTML = '<b>One try left!</b><br>Members get every one of the 40+ experiences, with no limits. Start with a 7-day trial and cancel anytime.<div style="margin-top:8px"><a target="_top" href="' + JOIN + '" style="background:#F2B33D;color:#123166;font-weight:800;padding:7px 14px;border-radius:999px;text-decoration:none">See membership</a> <button type="button" style="background:none;border:0;color:#123166;text-decoration:underline;cursor:pointer;font-size:13px">Got it</button></div>';
+      n.innerHTML = '<b>One try left!</b><br>Members get every one of the 50+ experiences, with no limits. Start with a 7-day trial and cancel anytime.<div style="margin-top:8px"><a target="_top" href="' + JOIN + '" style="background:#F2B33D;color:#123166;font-weight:800;padding:7px 14px;border-radius:999px;text-decoration:none">See membership</a> <button type="button" style="background:none;border:0;color:#123166;text-decoration:underline;cursor:pointer;font-size:13px">Got it</button></div>';
       n.querySelector("button").onclick = function () { n.remove(); };
       (document.body || document.documentElement).appendChild(n);
       setTimeout(function () { if (n.parentNode) n.remove(); }, 15000);
@@ -250,6 +250,19 @@ textarea:focus,input[type=text]:focus{outline:none;border-color:var(--gold)}
 .answer .ah b{color:var(--teal)}
 .answer textarea{min-height:110px}
 .thinking{display:flex;align-items:center;gap:10px;color:var(--teal);font-weight:700;padding:6px 2px}
+/* moving hourglass (Learn...Wow! waiting indicator) */
+.hg{display:inline-block;width:34px;height:48px;position:relative;animation:hgflip 2.4s ease-in-out infinite;flex:none}
+.hg:before,.hg:after{content:"";position:absolute;left:0;width:34px;height:22px;border:3px solid var(--teal);box-sizing:border-box}
+.hg:before{top:0;border-radius:4px 4px 50% 50%/4px 4px 100% 100%;background:linear-gradient(var(--gold),var(--gold)) center bottom/100% 0 no-repeat;animation:hgdrain 2.4s linear infinite}
+.hg:after{bottom:0;border-radius:50% 50% 4px 4px/100% 100% 4px 4px;background:linear-gradient(var(--gold),var(--gold)) center bottom/100% 0 no-repeat;animation:hgfill 2.4s linear infinite}
+.loading.small .hg{transform:scale(.75);animation-name:hgflipsm}
+.hg-sm{transform:scale(.5);margin:-12px -8px;animation-name:hgflipxs}
+@keyframes hgdrain{0%{background-size:100% 70%}80%,100%{background-size:100% 0}}
+@keyframes hgfill{0%{background-size:100% 0}80%,100%{background-size:100% 70%}}
+@keyframes hgflip{0%,80%{transform:rotate(0)}100%{transform:rotate(180deg)}}
+@keyframes hgflipsm{0%,80%{transform:scale(.75) rotate(0)}100%{transform:scale(.75) rotate(180deg)}}
+@keyframes hgflipxs{0%,80%{transform:scale(.5) rotate(0)}100%{transform:scale(.5) rotate(180deg)}}
+.hg-sm{vertical-align:middle}
 .spin{width:24px;height:24px;border:4px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:sp .8s linear infinite;flex:none}
 @keyframes sp{to{transform:rotate(360deg)}}
 .err{background:#fdecea;color:#8a1f17;border-radius:12px;padding:10px 14px;margin-top:12px;font-weight:700}
@@ -508,7 +521,7 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){retu
 function paras(t){ return String(t||'').split(/\n\s*\n/).map(function(p){ return '<p style="margin:0 0 10px">'+esc(p.trim()).replace(/\n/g,'<br>')+'</p>'; }).join(''); }
 function show(id){ var was = document.querySelector('section:not(.hidden)'); ['home','ivSetup','jobSetup','session','report'].forEach(function(s){ $(s).classList.toggle('hidden', s!==id); }); postHeight(); if (!was || was.id !== id) { try { parent.postMessage({type:'job-coach-top'}, '*'); } catch(e){} } }
 function lvlLabel(){ return {easy:'Easy',medium:'Medium',tough:'Tough'}[S.level]; }
-function think(el, text){ el.innerHTML = '<div class="thinking"><span class="spin"></span>'+esc(text)+'</div>'; postHeight(); }
+function think(el, text){ el.innerHTML = '<div class="thinking"><span class="hg hg-sm" aria-hidden="true"></span>'+esc(text)+'</div>'; postHeight(); }
 function errBox(el, msg, retry){ el.innerHTML = '<div class="err">'+esc(msg)+(retry?' <button class="linkBtn" type="button" data-retry>Try Again</button>':'')+'</div>'; if(retry){ el.querySelector('[data-retry]').onclick = retry; } postHeight(); }
 function scrollTo(el){ try{ el.scrollIntoView({behavior:'smooth', block:'nearest'}); }catch(e){} }
 
@@ -558,7 +571,7 @@ $('doorJob').onclick = function(){ S.door='job'; renderHome(); $('clarifyBox').c
 function readFile(input, stat, done){
   var f = input.files && input.files[0]; if (!f) return;
   if (f.size > 3*1024*1024) { stat.className = 'fstat bad'; stat.textContent = 'That file is over 3 MB. Please attach a smaller file.'; done(''); return; }
-  stat.className = 'fstat'; stat.innerHTML = '<span class="spin" style="display:inline-block;width:16px;height:16px;border-width:3px;vertical-align:middle"></span> Reading '+esc(f.name)+'…';
+  stat.className = 'fstat'; stat.innerHTML = '<span class="hg hg-sm" aria-hidden="true"></span> Reading '+esc(f.name)+'…';
   var rd = new FileReader();
   rd.onload = function(){
     var b64 = String(rd.result).split(',')[1] || '';
@@ -838,7 +851,7 @@ function askSession(){
   var q = $('sqIn').value.trim(); if (!q) { $('sqIn').focus(); return; }
   var s = S.sess, body = {action:'sessq', level:S.level, door:s.door, history:s.history, question_text:q};
   if (s.door === 'interview') { body.interviewer = s.person; body.role = s.role; body.question = s.questions[s.qi]; } else body.scene = s.scene;
-  $('sqBtn').disabled = true; var out = $('sqOut'); var wait = document.createElement('div'); wait.className = 'thinking'; wait.innerHTML = '<span class="spin"></span>The coaches are thinking…'; out.appendChild(wait); postHeight();
+  $('sqBtn').disabled = true; var out = $('sqOut'); var wait = document.createElement('div'); wait.className = 'thinking'; wait.innerHTML = '<span class="hg hg-sm" aria-hidden="true"></span>The coaches are thinking…'; out.appendChild(wait); postHeight();
   api(body).then(function(j){
     $('sqBtn').disabled = false; wait.remove(); $('sqIn').value = '';
     var h = '<div class="msg u">'+esc(q)+'</div>';
@@ -955,7 +968,7 @@ function askCoaches(){
   }).catch(function(e){ S.thread.pop(); paintThread(false); errBox($('thread'), apiErr(e)); });
 }
 function paintThread(wait){
-  $('thread').innerHTML = S.thread.map(function(t){ return '<div class="msg '+(t.who==='user'?'u':t.clar?'c':'a')+'">'+esc(t.text)+'</div>'; }).join('') + (wait ? '<div class="thinking"><span class="spin"></span>The coaches are thinking…</div>' : '');
+  $('thread').innerHTML = S.thread.map(function(t){ return '<div class="msg '+(t.who==='user'?'u':t.clar?'c':'a')+'">'+esc(t.text)+'</div>'; }).join('') + (wait ? '<div class="thinking"><span class="hg hg-sm" aria-hidden="true"></span>The coaches are thinking…</div>' : '');
   postHeight();
 }
 
